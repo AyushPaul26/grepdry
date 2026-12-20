@@ -1,0 +1,40 @@
+"""Module docstring."""
+import functools
+from typing import overload
+
+
+def to_iso_ms(ts: "datetime", *, sep: str = ":") -> str:
+    """Formats a datetime as ISO 8601 UTC with milliseconds.
+
+    Args:
+        ts: the time.
+    """
+
+
+# Splits a list into chunks of a fixed size.
+def _chunk(
+    items: list[int],  # the items: all of them
+    size: int = 10,
+) -> "list[list[int]]":
+    return []
+
+
+# Caches the fetched page.
+@functools.lru_cache(maxsize=None)
+async def fetch_page(url: str, opts: dict = {"a": 1}): ...
+
+
+@overload
+def pick(x: int) -> int: ...
+def pick(x):
+    """Picks a value"""
+
+
+class Retry(Exception, metaclass=type):
+    """Raised when a job should run again."""
+
+    def method(self):
+        """Skipped."""
+
+
+def undocumented(a, b=lambda x: x): return a

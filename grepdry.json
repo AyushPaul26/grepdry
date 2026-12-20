@@ -1,0 +1,10 @@
+{
+  "regenerateCommand": "go run . generate",
+  "areas": [
+    {
+      "name": "go",
+      "lang": "go",
+      "description": "Go functions"
+    }
+  ]
+}

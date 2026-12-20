@@ -1,0 +1,42 @@
+{
+  "areas": [
+    {
+      "name": "go",
+      "lang": "go",
+      "description": "Go functions"
+    },
+    {
+      "name": "python",
+      "lang": "python",
+      "description": "Python functions and classes"
+    },
+    {
+      "name": "sql",
+      "lang": "sql",
+      "exclude": [
+        "**/migrations/**"
+      ],
+      "description": "SQL functions and procedures"
+    },
+    {
+      "name": "ts-functions",
+      "lang": "ts",
+      "kinds": [
+        "function",
+        "hook",
+        "class"
+      ],
+      "framework": "nextjs",
+      "description": "exported TypeScript and JavaScript functions, hooks and classes"
+    },
+    {
+      "name": "ts-components",
+      "lang": "ts",
+      "kinds": [
+        "component"
+      ],
+      "framework": "nextjs",
+      "description": "exported React components"
+    }
+  ]
+}

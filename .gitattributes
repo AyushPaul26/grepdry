@@ -1,0 +1,3 @@
+* text=auto eol=lf
+testdata/** linguist-vendored
+*.gz binary
