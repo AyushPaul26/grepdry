@@ -52,16 +52,19 @@ type Result struct {
 	Growth  []Growth
 	Stale   []Stale
 
-	Folders  []Folder // the folders with the most entries, most first
-	Runtimes []string // the interpreters used, and why each was picked
-	Warnings []string // fallbacks from the runtime version a project asks for
+	Folders  []Folder       // the folders with the most entries, most first
+	Runtimes []string       // the interpreters used, and why each was picked
+	Warnings []string       // fallbacks from the runtime version a project asks for
+	Ratchet  map[string]int // each ratcheted area's undocumented ceiling after this run
 
 	root  string
 	files map[string][]byte // path relative to root -> content, nil to delete
 }
 
-// Build indexes the repo in memory and compares it with the files on disk.
-func Build(root string, c *Config) (*Result, error) {
+// Build indexes the repo in memory and compares it with the files on disk. With
+// baseline, the stored undocumented ceilings are ignored and start again from the
+// current counts, as on a fresh init.
+func Build(root string, c *Config, baseline bool) (*Result, error) {
 	entries, runtimes, warnings, err := collect(root, c)
 	if err != nil {
 		return nil, err
@@ -71,6 +74,9 @@ func Build(root string, c *Config) (*Result, error) {
 	ceilings, err := readRatchet(filepath.Join(root, c.OutDir, ratchetName))
 	if err != nil {
 		return nil, err
+	}
+	if baseline {
+		ceilings = nil
 	}
 	ratchet := map[string]int{}
 	expected := map[string]bool{}
@@ -118,6 +124,7 @@ func Build(root string, c *Config) (*Result, error) {
 		}
 		return r.Folders[i].Path < r.Folders[j].Path
 	})
+	r.Ratchet = ratchet
 	raw, err := json.MarshalIndent(ratchet, "", "  ")
 	if err != nil {
 		return nil, err

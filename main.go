@@ -113,7 +113,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
-	result, err := index.Build(root, c)
+	result, err := index.Build(root, c, command == "init")
 	if err != nil {
 		if command == "init" {
 			fmt.Fprintf(stderr, "grepdry: %v\n\n%s was written, but the index was not. Fix the problem above, then run `grepdry generate`.\n", err, index.ConfigName)
@@ -124,6 +124,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if command == "init" {
 		for _, rt := range result.Runtimes {
 			fmt.Fprintln(stdout, "Using "+rt)
+		}
+		var limits []string
+		for _, a := range c.Areas {
+			if n, ok := result.Ratchet[a.Name]; ok {
+				limits = append(limits, fmt.Sprintf("%s %d", a.Name, n))
+			}
+		}
+		if len(limits) > 0 {
+			fmt.Fprintf(stdout, "Undocumented entries: %s. These are now the limits; new code must not add to them.\n", strings.Join(limits, ", "))
 		}
 	}
 	for _, w := range result.Warnings {

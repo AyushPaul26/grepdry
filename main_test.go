@@ -162,6 +162,22 @@ func TestRatchet(t *testing.T) {
 	mustRun(t, 0, dir, "check")
 }
 
+// A fresh init sets the ceilings from today's counts, whatever an older
+// ratchet.json held, since its areas may have changed.
+func TestInitStartsTheRatchetAgain(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, "a.go", "package a\n\nfunc A() {}\n\nfunc B() {}\n")
+	write(t, dir, indexDir+"/ratchet.json", `{"go": 0}`+"\n")
+	out := mustRun(t, 0, dir, "init")
+	contains(t, out, "Undocumented entries: go 2.")
+	if strings.Contains(out, "warning:") {
+		t.Errorf("init compared against the old ratchet:\n%s", out)
+	}
+	contains(t, read(t, dir, indexDir+"/ratchet.json"), `"go": 2`+"\n")
+	mustRun(t, 0, dir, "check")
+}
+
 func TestRatchetCanBeTurnedOff(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

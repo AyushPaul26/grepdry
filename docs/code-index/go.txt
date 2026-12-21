@@ -99,7 +99,7 @@ internal/index/files.go · under(file, dir string) bool · under reports whether
 internal/index/index.go · (*Result).Write() error · Write saves the index, touching only the files that changed.
 internal/index/index.go · (*Result).compare() error · compare records which files on disk differ from the built ones.
 internal/index/index.go · (*Result).paths() []string · paths returns the files the result writes or deletes, sorted.
-internal/index/index.go · Build(root string, c *Config) (*Result, error) · Build indexes the repo in memory and compares it with the files on disk.
+internal/index/index.go · Build(root string, c *Config, baseline bool) (*Result, error) · Build indexes the repo in memory and compares it with the files on disk.
 internal/index/index.go · collect(root string, c *Config) (map[string][]extract.Entry, []string, []string, error) · collect runs the extractor of each configured language, all at the same time.
 internal/index/index.go · header(c *Config, a *Area) string · header returns the comment that opens an index file.
 internal/index/index.go · isGenerated(file string) (bool, error) · isGenerated reports whether a file says in its first lines that a tool wrote it, as "@generated", "Code generated … DO NOT EDIT" or "GENERATED from x - do not edit" do.
