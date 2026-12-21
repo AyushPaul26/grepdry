@@ -68,6 +68,12 @@ var Languages = map[string]Language{
 			"**/__tests__/**", "**/__mocks__/**", "**/test/**", "**/tests/**", "**/e2e/**", "**/.storybook/**",
 			"*.mock.*", "*-mock.*", "*.stub.*", "*-stub.*",
 			"**/fixtures/**", "**/__fixtures__/**", "**/testdata/**",
+			// Config files that a tool loads and nothing imports.
+			"{next,postcss,tailwind,eslint,prettier,stylelint,commitlint,babel,jest,vite,vitest,playwright,cypress," +
+				"webpack,rollup,tsup,astro,svelte,nuxt,drizzle,react-router,lint-staged}.config.{ts,mts,cts,js,mjs,cjs}",
+			".{eslintrc,prettierrc,babelrc,stylelintrc}.{js,cjs,mjs}",
+			// Generated without a header: Supabase types, GraphQL codegen output.
+			"database.types.ts", "**/__generated__/**", "*.generated.{ts,tsx,js}",
 		},
 		Extract: TypeScript,
 	},

@@ -54,7 +54,9 @@ type Area struct {
 var frameworkEntryFiles = map[string][]string{
 	"nextjs": {
 		"**/app/**/{page,layout,template,loading,error,not-found,default,route,global-error}.{ts,tsx,js,jsx}",
-		"{middleware,instrumentation,proxy}.{ts,js}",
+		// Metadata files: sitemap.ts, opengraph-image.tsx and the like.
+		"**/app/**/{sitemap,robots,manifest,icon,apple-icon,opengraph-image,twitter-image}.{ts,tsx,js,jsx}",
+		"{middleware,instrumentation,instrumentation-client,proxy}.{ts,js,mts,mjs}",
 	},
 }
 
@@ -130,7 +132,7 @@ func (c *Config) prepare() error {
 		}
 		for _, k := range a.Kinds {
 			if !kinds[k] {
-				return fmt.Errorf("area %q: unknown kind %q (use function, hook, component or class)", a.Name, k)
+				return fmt.Errorf("area %q: unknown kind %q (use function, method, hook, component, class, type or constant)", a.Name, k)
 			}
 		}
 		if a.Root == "" {

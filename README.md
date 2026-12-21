@@ -88,14 +88,22 @@ Left out by default:
 - tests, fixtures, mocks, stubs and stories, including `test/`, `e2e/` and `.storybook/`
   folders
 - generated files: any file whose first lines say `@generated`, `Code generated`, or
-  "generated" with "do not edit"
+  "generated" with "do not edit", and some generated files that don't: Supabase's
+  `database.types.ts`, `__generated__/` folders and `*.generated.ts`
+- tool config files such as `next.config.mjs`, `tailwind.config.ts` and `eslint.config.js`
 - entry points that only a framework or runtime calls: Go and Python `main()`, Next.js
-  entry files, and Cloudflare `WorkerEntrypoint`, `DurableObject` and `WorkflowEntrypoint`
-  classes
+  entry, metadata and middleware files, and Cloudflare `WorkerEntrypoint`, `DurableObject`
+  and `WorkflowEntrypoint` classes
 - private methods, SQL `pg_temp` functions and CommonJS `module.exports`
 
 `grepdry init` lists the folders with the most entries. If any of them hold scripts or other
-code nobody reuses, add them to an area's `exclude`.
+code nobody reuses, add them to an area's `exclude`. Generated code with no header and an
+unusual name needs this too, for example a Supabase types file you renamed, or an OpenAPI
+client:
+
+```json
+{ "name": "ts-functions", "lang": "ts", "exclude": ["src/types/supabase.ts", "src/api/client/**"] }
+```
 
 Constants count as entries, so the ratchet asks for their docs too. An agent that can't find
 a status list will define it again, just as it would a helper.
