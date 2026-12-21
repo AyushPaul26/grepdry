@@ -44,17 +44,20 @@ type Result struct {
 	Growth  []Growth
 	Stale   []Stale
 
+	Runtimes []string // the interpreters used, and why each was picked
+	Warnings []string // fallbacks from the runtime version a project asks for
+
 	root  string
 	files map[string][]byte // path relative to root -> content, nil to delete
 }
 
 // Build indexes the repo in memory and compares it with the files on disk.
 func Build(root string, c *Config) (*Result, error) {
-	entries, err := collect(root, c)
+	entries, runtimes, warnings, err := collect(root, c)
 	if err != nil {
 		return nil, err
 	}
-	r := &Result{Config: c, root: root, files: map[string][]byte{}}
+	r := &Result{Config: c, Runtimes: runtimes, Warnings: warnings, root: root, files: map[string][]byte{}}
 
 	ceilings, err := readRatchet(filepath.Join(root, c.OutDir, ratchetName))
 	if err != nil {
@@ -120,10 +123,10 @@ func Build(root string, c *Config) (*Result, error) {
 }
 
 // collect runs the extractor of each configured language, all at the same time.
-func collect(root string, c *Config) (map[string][]extract.Entry, error) {
+func collect(root string, c *Config) (map[string][]extract.Entry, []string, []string, error) {
 	files, err := listFiles(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	byLang := map[string][]string{}
 	for _, f := range files {
@@ -135,10 +138,12 @@ func collect(root string, c *Config) (map[string][]extract.Entry, error) {
 		}
 	}
 	var (
-		wg      sync.WaitGroup
-		mu      sync.Mutex
-		entries = map[string][]extract.Entry{}
-		errs    []error
+		wg       sync.WaitGroup
+		mu       sync.Mutex
+		entries  = map[string][]extract.Entry{}
+		runtimes []string
+		warnings []string
+		errs     []error
 	)
 	for lang, files := range byLang {
 		wg.Add(1)
@@ -147,7 +152,9 @@ func collect(root string, c *Config) (map[string][]extract.Entry, error) {
 			found, err := extract.Languages[lang].Extract(root, files)
 			mu.Lock()
 			defer mu.Unlock()
-			entries[lang] = found
+			entries[lang] = found.Entries
+			runtimes = append(runtimes, found.Runtimes...)
+			warnings = append(warnings, found.Warnings...)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", lang, err))
 			}
@@ -155,7 +162,9 @@ func collect(root string, c *Config) (map[string][]extract.Entry, error) {
 	}
 	wg.Wait()
 	sort.Slice(errs, func(i, j int) bool { return errs[i].Error() < errs[j].Error() })
-	return entries, errors.Join(errs...)
+	sort.Strings(runtimes)
+	sort.Strings(warnings)
+	return entries, runtimes, warnings, errors.Join(errs...)
 }
 
 // render returns an area's index lines, sorted and without duplicates.

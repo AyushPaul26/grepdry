@@ -81,12 +81,6 @@ def main():
         except (SyntaxError, ValueError, OSError, tokenize.TokenError) as err:
             errors.append(f"{path}: {err}")
     if errors:
-        version = ".".join(map(str, sys.version_info[:3]))
-        sys.exit(
-            "\n".join(errors)
-            + f"\nParsed with Python {version}. If the code needs a newer version, point"
-            + " GREPDRY_PYTHON at one; otherwise add the file to the area's \"exclude\"."
-        )
-
+        sys.exit("\n".join(errors))
 
 main()

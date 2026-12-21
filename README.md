@@ -54,6 +54,36 @@ Run `grepdry generate` after you add, rename or re-document code, and commit the
 You only need the runtimes for languages your repo uses. Your code is parsed, never run, and
 its dependencies don't need to be installed.
 
+### Which Python and Node grepdry uses
+
+Python can only parse syntax as new as itself, so grepdry runs each project's files with the
+version that project declares. In a monorepo, two projects can use two versions.
+
+1. `GREPDRY_PYTHON` or `GREPDRY_NODE`, if set.
+2. For Python, the project's virtual environment: `.venv` or `venv` in the project folder or
+   any folder above it.
+3. An installed version that fits what the project declares. grepdry checks the nearest
+   folder that declares one:
+   - **Python:** `.python-version`, `.tool-versions`, `mise.toml`, Pipfile, then
+     `requires-python` or Poetry's `python` in `pyproject.toml`.
+   - **Node:** `.nvmrc`, `.node-version`, `.tool-versions`, `mise.toml`, then `volta` or
+     `engines` in `package.json`.
+
+   grepdry finds installed versions on `PATH` and in pyenv, uv, asdf, mise, conda, nvm, fnm,
+   Volta, n and Homebrew. Your shell doesn't need to have activated any of them.
+4. If nothing installed fits, a newer version stands in with a warning, because it can still
+   parse older code. If every installed version is too old, grepdry stops and tells you what
+   the project asks for, what it found and how to fix it.
+
+When a project declares nothing, grepdry uses the newest version installed. `grepdry init`
+prints which interpreter it picked for each project and why.
+
+Go and SQL are parsed inside the grepdry binary. If a `go.mod` asks for a newer Go than
+grepdry was built with and a file fails to parse, the error says so. TypeScript and
+JavaScript are always parsed by grepdry's bundled TypeScript parser, so the index doesn't
+change with what's in `node_modules`. Only the Node version that runs the parser comes from
+the project.
+
 Tests, stories, mocks, generated files and Next.js entry files are left out. So are CommonJS
 `module.exports`.
 
@@ -89,7 +119,8 @@ Tests, stories, mocks, generated files and Next.js entry files are left out. So 
 | `ticketPrefix` | A regex for ticket references to strip, such as `PROJ-123:` |
 | `limits` | `{ "signature": 200, "doc": 220 }` characters |
 
-Set `GREPDRY_PYTHON` or `GREPDRY_NODE` to use a specific interpreter.
+Set `GREPDRY_PYTHON` or `GREPDRY_NODE` to use a specific interpreter (see
+[Which Python and Node grepdry uses](#which-python-and-node-grepdry-uses)).
 
 ## Why grep instead of embeddings?
 

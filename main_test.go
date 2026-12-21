@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 )
@@ -215,16 +216,63 @@ func TestGitRepo(t *testing.T) {
 	contains(t, read(t, dir, indexDir+"/go.txt"), "sub/dir/a.go · Found()")
 }
 
+// realRuntime returns the path of an interpreter on the test's PATH.
+func realRuntime(t *testing.T, name string, args ...string) string {
+	t.Helper()
+	out, err := exec.Command(name, args...).Output()
+	if err != nil {
+		t.Skipf("%s is not installed: %v", name, err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// isolate hides every interpreter on this machine from grepdry: PATH, the home
+// folder and the version managers' folders all point into empty temporary folders.
+// It returns the new PATH folder and home folder.
+func isolate(t *testing.T) (bin, home string) {
+	t.Helper()
+	bin, home = t.TempDir(), t.TempDir()
+	t.Setenv("PATH", bin)
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, v := range []string{"GREPDRY_PYTHON", "GREPDRY_NODE", "PYENV_ROOT", "UV_PYTHON_INSTALL_DIR",
+		"ASDF_DATA_DIR", "MISE_DATA_DIR", "NVM_DIR", "FNM_DIR", "VOLTA_HOME", "XDG_DATA_HOME"} {
+		t.Setenv(v, "")
+	}
+	t.Setenv("N_PREFIX", t.TempDir())
+	t.Setenv("HOMEBREW_PREFIX", t.TempDir())
+	return bin, home
+}
+
+// fakeRuntime installs a script at file that reports the given version when grepdry
+// asks, and otherwise runs the real interpreter.
+func fakeRuntime(t *testing.T, file, version, real string) {
+	t.Helper()
+	if goruntime.GOOS == "windows" {
+		t.Skip("fake interpreters are shell scripts")
+	}
+	write(t, filepath.Dir(file), filepath.Base(file), "#!/bin/sh\n"+
+		"case \"$*\" in *GREPDRY_PROBE*) printf '%s\\n%s\\n' "+version+" \"$0\"; exit 0;; esac\n"+
+		"exec "+real+" \"$@\"\n")
+	if err := os.Chmod(file, 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func realPython(t *testing.T) string {
+	return realRuntime(t, "python3", "-c", "import sys; print(sys.executable)")
+}
+
+func realNode(t *testing.T) string {
+	return realRuntime(t, "node", "-p", "process.execPath")
+}
+
 // A Python-only repo must not need Node, and a missing runtime must not leave a
 // partial index.
 func TestRuntimesAreNeededOnlyWhenUsed(t *testing.T) {
-	out, err := exec.Command("python3", "-c", "import sys; print(sys.executable)").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GREPDRY_PYTHON", strings.TrimSpace(string(out)))
-	t.Setenv("GREPDRY_NODE", "")
-	t.Setenv("PATH", t.TempDir())
+	python := realPython(t)
+	bin, _ := isolate(t)
+	fakeRuntime(t, filepath.Join(bin, "python3"), "3.13.1", python)
 	dir := t.TempDir()
 	write(t, dir, "a.py", "def a():\n    \"\"\"Does A.\"\"\"\n")
 	mustRun(t, 0, dir, "init")
@@ -233,10 +281,116 @@ func TestRuntimesAreNeededOnlyWhenUsed(t *testing.T) {
 	mixed := t.TempDir()
 	write(t, mixed, "a.py", "def a(): pass\n")
 	write(t, mixed, "a.ts", "export function a() {}\n")
-	contains(t, mustRun(t, 2, mixed, "generate"), "node is needed to index TypeScript/JavaScript files")
+	contains(t, mustRun(t, 2, mixed, "generate"),
+		"grepdry needs Node 18 or newer, and none was found",
+		"Found no Node installed", "nvm install 18", "set GREPDRY_NODE")
 	if _, err := os.Stat(filepath.Join(mixed, indexDir)); !os.IsNotExist(err) {
 		t.Error("wrote a partial index")
 	}
+}
+
+// Each project is parsed by the Python it declares, not the first one on PATH.
+func TestPythonVersionComesFromTheProject(t *testing.T) {
+	python := realPython(t)
+	bin, home := isolate(t)
+	fakeRuntime(t, filepath.Join(bin, "python3"), "3.9.6", python)
+	fakeRuntime(t, filepath.Join(bin, "python3.12"), "3.12.8", python)
+	fakeRuntime(t, filepath.Join(home, ".pyenv/versions/3.11.4/bin/python3"), "3.11.4", python)
+
+	dir := t.TempDir()
+	write(t, dir, "api/pyproject.toml", "[project]\nrequires-python = \">=3.12\"\n")
+	write(t, dir, "api/src/a.py", "def a(): pass\n")
+	write(t, dir, "jobs/.python-version", "3.11.4\n")
+	write(t, dir, "jobs/b.py", "def b(): pass\n")
+	write(t, dir, "scripts/c.py", "def c(): pass\n")
+	out := mustRun(t, 0, dir, "init")
+	contains(t, out,
+		"Using Python 3.12.8 ("+filepath.Join(bin, "python3.12")+")\n  api/pyproject.toml asks for >=3.12\n  the newest Python found",
+		"Using Python 3.11.4 ("+filepath.Join(home, ".pyenv/versions/3.11.4/bin/python3")+"), jobs/.python-version asks for 3.11")
+	contains(t, read(t, dir, indexDir+"/python.txt"), "api/src/a.py · a()", "jobs/b.py · b()", "scripts/c.py · c()")
+}
+
+func TestVirtualEnvironmentWins(t *testing.T) {
+	python := realPython(t)
+	bin, _ := isolate(t)
+	fakeRuntime(t, filepath.Join(bin, "python3"), "3.12.8", python)
+	dir := t.TempDir()
+	write(t, dir, ".venv/pyvenv.cfg", "home = /usr\n")
+	fakeRuntime(t, filepath.Join(dir, ".venv/bin/python3"), "3.13.2", python)
+	write(t, dir, "pyproject.toml", "[project]\nrequires-python = \">=3.11\"\n")
+	write(t, dir, "pkg/a.py", "def a(): pass\n")
+	contains(t, mustRun(t, 0, dir, "init"), "Using Python 3.13.2 ("+filepath.Join(dir, ".venv/bin/python3")+"), the project's virtual environment")
+}
+
+// A newer Python can parse code written for an older one, so it stands in, with a
+// warning, when the one asked for is not installed.
+func TestNewerPythonStandsIn(t *testing.T) {
+	python := realPython(t)
+	bin, _ := isolate(t)
+	fakeRuntime(t, filepath.Join(bin, "python3"), "3.9.6", python)
+	fakeRuntime(t, filepath.Join(bin, "python3.13"), "3.13.1", python)
+	dir := t.TempDir()
+	write(t, dir, ".python-version", "3.11\n")
+	write(t, dir, "a.py", "def a(): pass\n")
+	contains(t, mustRun(t, 0, dir, "init"),
+		"warning: .python-version asks for Python 3.11, which is not installed; using Python 3.13.1",
+		"which reads code written for 3.11")
+}
+
+// When no installed Python can parse the code, the error says what the project asks
+// for, what was found and how to fix it.
+func TestNoMatchingPythonReportsEverything(t *testing.T) {
+	python := realPython(t)
+	bin, _ := isolate(t)
+	fakeRuntime(t, filepath.Join(bin, "python3"), "3.9.6", python)
+	fakeRuntime(t, filepath.Join(bin, "python3.11"), "3.11.7", python)
+	dir := t.TempDir()
+	write(t, dir, "svc/pyproject.toml", "[project]\nrequires-python = \">=3.12\"\n")
+	write(t, dir, "svc/a.py", "match = 1\n")
+	out := mustRun(t, 2, dir, "init")
+	contains(t, out,
+		"svc/pyproject.toml asks for Python >=3.12, and no installed Python can read the code.",
+		"3.9.6     "+filepath.Join(bin, "python3"),
+		"3.11.7    "+filepath.Join(bin, "python3.11"),
+		"Searched PATH, pyenv, uv",
+		"install Python 3.12 or newer (for example `uv python install 3.12`",
+		"create a virtual environment at svc/.venv",
+		"set GREPDRY_PYTHON",
+		"grepdry.json was written, but the index was not",
+		"run `grepdry generate`")
+}
+
+// A syntax error names the interpreter that read the file and why it was picked.
+func TestPythonSyntaxErrorNamesTheInterpreter(t *testing.T) {
+	python := realPython(t)
+	bin, _ := isolate(t)
+	fakeRuntime(t, filepath.Join(bin, "python3"), "3.13.1", python)
+	dir := t.TempDir()
+	write(t, dir, "a.py", "def (:\n")
+	contains(t, mustRun(t, 2, dir, "generate"), "a.py", "Parsed with Python 3.13.1", "the newest Python found")
+}
+
+// Node comes from the version manager the project uses, even when it is not on PATH.
+func TestNodeVersionComesFromTheProject(t *testing.T) {
+	node := realNode(t)
+	bin, home := isolate(t)
+	fakeRuntime(t, filepath.Join(bin, "node"), "22.11.0", node)
+	fakeRuntime(t, filepath.Join(home, ".nvm/versions/node/v20.18.1/bin/node"), "20.18.1", node)
+	dir := t.TempDir()
+	write(t, dir, "web/.nvmrc", "lts/iron\n")
+	write(t, dir, "web/a.ts", "/** Does A. */\nexport function a() {}\n")
+	write(t, dir, "tools/b.js", "export function b() {}\n")
+	out := mustRun(t, 0, dir, "init")
+	contains(t, out,
+		"Using Node 20.18.1 ("+filepath.Join(home, ".nvm/versions/node/v20.18.1/bin/node")+"), web/.nvmrc asks for 20",
+		"Using Node 22.11.0 ("+filepath.Join(bin, "node")+"), the newest Node found")
+	contains(t, read(t, dir, indexDir+"/ts-functions.txt"), "web/a.ts · a() · Does A.")
+
+	// The Node version does not change how code parses, so a mismatch only warns.
+	write(t, dir, "web/.nvmrc", "24\n")
+	contains(t, mustRun(t, 0, dir, "generate"),
+		"warning: web/.nvmrc asks for Node 24, which is not installed; using Node 22.11.0",
+		"the version does not change how grepdry reads the code")
 }
 
 func TestSyntaxErrorsNameTheFile(t *testing.T) {
@@ -293,4 +447,14 @@ func TestCommandLine(t *testing.T) {
 		}
 	}
 	mustRun(t, 2, dir, "snippet", "other")
+}
+
+// A module that asks for a newer Go than grepdry was built with gets a hint, since
+// the built-in parser may not know the newer syntax.
+func TestGoParseErrorNamesTheGoVersion(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, "svc/go.mod", "module x\n\ngo 99.1\n")
+	write(t, dir, "svc/a.go", "package a\nfunc {")
+	contains(t, mustRun(t, 2, dir, "generate"), "svc/a.go", "svc/go.mod asks for Go 99.1, but this grepdry was built with Go")
 }

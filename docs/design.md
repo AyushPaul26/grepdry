@@ -33,6 +33,15 @@ dependencies.
 **All or nothing.** If a file can't be parsed or a runtime is missing, grepdry reports it and
 writes nothing. A partial index would tell agents that code doesn't exist when it does.
 
+**Each project's own runtime version.** Python's `ast` module only reads syntax as new as
+the interpreter, so the first `python3` on PATH (often an old system Python) is wrong for many
+repos. grepdry groups files by the nearest folder that declares a version, picks an installed
+interpreter that fits, and runs one extractor per interpreter. A newer interpreter stands in
+when the declared one is missing, since it still parses older code. grepdry fails only when
+every installed interpreter is too old, and the error then lists everything it knows. Node is
+picked the same way, but its version doesn't change how the bundled parser reads code, so a
+mismatch only warns.
+
 **The TypeScript parser is built in.** The index then doesn't depend on which TypeScript
 version a repo has installed. TypeScript 7.0 also shipped without the parser's JavaScript API.
 

@@ -15,8 +15,10 @@ jobs:
         with:
           go-version: stable
           cache: false
-      # Indexing Python needs python3, and indexing TypeScript or JavaScript needs node.
-      # GitHub's Ubuntu runners have both.
+      # Indexing Python needs Python, and indexing TypeScript or JavaScript needs Node.
+      # GitHub's Ubuntu runners have both. If your Python code needs a newer Python than
+      # the runner's, add actions/setup-python first; grepdry picks the version your
+      # project declares (pyproject.toml, .python-version) from those installed.
       # Pin a release, so that a new version can't change the index unexpectedly.
       - run: go install github.com/rifflock/grepdry@latest
       - run: grepdry check

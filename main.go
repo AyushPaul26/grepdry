@@ -106,7 +106,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	result, err := index.Build(root, c)
 	if err != nil {
+		if command == "init" {
+			fmt.Fprintf(stderr, "grepdry: %v\n\n%s was written, but the index was not. Fix the problem above, then run `grepdry generate`.\n", err, index.ConfigName)
+			return 2
+		}
 		return fail(err)
+	}
+	if command == "init" {
+		for _, rt := range result.Runtimes {
+			fmt.Fprintln(stdout, "Using "+rt)
+		}
+	}
+	for _, w := range result.Warnings {
+		fmt.Fprintln(stderr, "warning: "+w)
 	}
 	if command == "check" {
 		return check(result, stdout)
