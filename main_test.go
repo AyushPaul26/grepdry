@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"flag"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -457,4 +458,25 @@ func TestGoParseErrorNamesTheGoVersion(t *testing.T) {
 	write(t, dir, "svc/go.mod", "module x\n\ngo 99.1\n")
 	write(t, dir, "svc/a.go", "package a\nfunc {")
 	contains(t, mustRun(t, 2, dir, "generate"), "svc/a.go", "svc/go.mod asks for Go 99.1, but this grepdry was built with Go")
+}
+
+// Test fixtures are not code anyone reuses, so they stay out of the index.
+func TestFixturesAreSkipped(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	fn := "CREATE FUNCTION %s() RETURNS void AS $$ SELECT 1 $$ LANGUAGE sql;\n"
+	write(t, dir, "db/functions/real.sql", fmt.Sprintf(fn, "real_fn"))
+	write(t, dir, "svc/tests/fixtures/audit.sql", fmt.Sprintf(fn, "fixture_fn"))
+	write(t, dir, "db/testdata/seed.sql", fmt.Sprintf(fn, "testdata_fn"))
+	write(t, dir, "api/fixtures/load.py", "def fixture_py(): pass\n")
+	write(t, dir, "api/real.py", "def real_py(): pass\n")
+	mustRun(t, 0, dir, "init")
+	sql, py := read(t, dir, indexDir+"/sql.txt"), read(t, dir, indexDir+"/python.txt")
+	contains(t, sql, "real_fn()")
+	contains(t, py, "real_py()")
+	for _, leaked := range []string{"fixture_fn", "testdata_fn", "fixture_py"} {
+		if strings.Contains(sql+py, leaked) {
+			t.Errorf("%s was indexed", leaked)
+		}
+	}
 }

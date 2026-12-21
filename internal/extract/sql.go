@@ -86,13 +86,47 @@ func SQL(root string, files []string) ([]Entry, error) {
 		if doc == "" {
 			doc = fn.doc
 		}
-		sig := fn.name + "(" + fn.args + ")"
+		sig := fn.name + "(" + unquoteIdentifiers(fn.args) + ")"
 		if fn.returns != "" {
-			sig += " → " + strings.TrimSpace(fn.returns)
+			sig += " → " + unquoteIdentifiers(strings.TrimSpace(fn.returns))
 		}
 		entries = append(entries, Entry{Kind: "function", Path: fn.path, Sig: sig, Doc: doc})
 	}
 	return entries, errors.Join(errs...)
+}
+
+var plainIdentifier = regexp.MustCompile(`^[a-z_][a-z0-9_$]*$`)
+
+// unquoteIdentifiers drops the double quotes from lowercase identifiers, which mean the
+// same without them, so the "text" and "public"."users" that pg_dump and Supabase write
+// read as text and public.users. Quoted strings are left as they are.
+func unquoteIdentifiers(sql string) string {
+	var b strings.Builder
+	for i := 0; i < len(sql); i++ {
+		switch sql[i] {
+		case '\'':
+			end := i + 1
+			for end < len(sql) && (sql[end] != '\'' || (end+1 < len(sql) && sql[end+1] == '\'')) {
+				if sql[end] == '\'' {
+					end++
+				}
+				end++
+			}
+			end = min(end+1, len(sql))
+			b.WriteString(sql[i:end])
+			i = end - 1
+		case '"':
+			if end := strings.IndexByte(sql[i+1:], '"'); end >= 0 && plainIdentifier.MatchString(sql[i+1:i+1+end]) {
+				b.WriteString(sql[i+1 : i+1+end])
+				i += end + 1
+				continue
+			}
+			b.WriteByte(sql[i])
+		default:
+			b.WriteByte(sql[i])
+		}
+	}
+	return b.String()
 }
 
 // DefinesSQLFunction reports whether SQL source creates a function or procedure.

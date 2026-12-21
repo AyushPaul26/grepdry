@@ -109,7 +109,7 @@ Tests, stories, mocks, generated files and Next.js entry files are left out. So 
 | `kinds` | Any of `function`, `hook`, `component` and `class`. Default: all. |
 | `exclude` | Extra globs to leave out. |
 | `framework` | `nextjs` leaves out files that Next.js calls itself, such as `page.tsx`. |
-| `ratchet` | `false` allows new undocumented entries. Default: `true`. |
+| `ratchet` | `false` allows new undocumented entries. Default: `true`. Each area's ceiling is kept in `ratchet.json` in `outDir`. To accept the current count as the new ceiling, such as after changing `exclude`, delete the area's line there and run `grepdry generate`. |
 | `description` | Text for the index file's header. |
 
 | Top-level field | Default |

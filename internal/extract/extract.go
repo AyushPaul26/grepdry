@@ -44,7 +44,7 @@ type Language struct {
 var Languages = map[string]Language{
 	"go": {
 		Extensions: []string{".go"},
-		Exclude:    []string{"*_test.go", "**/mocks/**"},
+		Exclude:    []string{"*_test.go", "**/mocks/**", "**/testdata/**"},
 		Extract:    Go,
 	},
 	"python": {
@@ -52,18 +52,20 @@ var Languages = map[string]Language{
 		Exclude: []string{
 			"test_*.py", "*_test.py", "conftest.py", "**/tests/**",
 			"**/migrations/**", "**/alembic/versions/**", "*_pb2.py", "*_pb2_grpc.py",
+			"**/fixtures/**", "**/testdata/**",
 		},
 		Extract: Python,
 	},
 	"sql": {
 		Extensions: []string{".sql"},
+		Exclude:    []string{"**/tests/**", "**/test/**", "**/fixtures/**", "**/testdata/**"},
 		Extract:    plain(SQL),
 	},
 	"ts": {
 		Extensions: []string{".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"},
 		Exclude: []string{
 			"*.d.ts", "*.d.mts", "*.d.cts", "*.min.js", "*.test.*", "*.spec.*", "*.stories.*",
-			"**/__tests__/**", "**/__mocks__/**",
+			"**/__tests__/**", "**/__mocks__/**", "**/fixtures/**", "**/__fixtures__/**", "**/testdata/**",
 		},
 		Extract: TypeScript,
 	},

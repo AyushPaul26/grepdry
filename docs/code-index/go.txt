@@ -28,6 +28,7 @@ internal/extract/sql.go · countArgs(args string) int · countArgs counts the to
 internal/extract/sql.go · dashesAbove(src string, offset int) string · dashesAbove returns the run of -- comment lines directly above an offset.
 internal/extract/sql.go · qualified(src string, m []int) string · qualified returns the matched name, with its schema unless that is the default one.
 internal/extract/sql.go · sqlLiteral(src string) string · sqlLiteral decodes a string literal: '…' segments, which SQL joins when they are adjacent, or a dollar-quoted string.
+internal/extract/sql.go · unquoteIdentifiers(sql string) string · unquoteIdentifiers drops the double quotes from lowercase identifiers, which mean the same without them, so the "text" and "public"."users" that pg_dump and Supabase write read as text and public.users.
 internal/extract/typescript.go · TypeScript(root string, files []string) (Output, error) · TypeScript extracts exported functions, hooks, components and classes from TS and JS files.
 internal/extract/typescript.go · nodePin(spec, source string) *requirement · nodePin reads a pinned Node version such as "22.11.0", "v22" or "lts/iron".
 internal/extract/typescript.go · nodeSpec(root, dir string) *requirement · nodeSpec reads the Node version a folder declares: a version manager's pin first, then package.json.
