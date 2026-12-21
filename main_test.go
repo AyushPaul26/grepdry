@@ -466,6 +466,23 @@ func TestCommandLine(t *testing.T) {
 	mustRun(t, 2, dir, "snippet", "other")
 }
 
+// The agents snippet's examples search the largest index of functions, not the first
+// area's (here SQL, which can't hold a uuid helper), and show the components index.
+func TestAgentsSnippetExamples(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, "db/schema.sql", "CREATE FUNCTION touch() RETURNS trigger AS $$ BEGIN RETURN NEW; END $$ LANGUAGE plpgsql;\n")
+	write(t, dir, "src/ids.ts", "export function isUuid(s: string) { return s; }\nexport function isEmail(s: string) { return s; }\n")
+	write(t, dir, "src/dialog.tsx", "export function Dialog() { return <div />; }\n")
+	mustRun(t, 0, dir, "init")
+	out := mustRun(t, 0, dir, "snippet", "agents")
+	contains(t, out, "grep -iE 'valid.*uuid|is.?uuid' docs/code-index/ts-functions.txt")
+	contains(t, out, "grep -iE 'dialog|modal|sheet|popover' docs/code-index/ts-components.txt")
+	if strings.Contains(out, "' docs/code-index/sql.txt") {
+		t.Errorf("an example searches sql.txt:\n%s", out)
+	}
+}
+
 // A module that asks for a newer Go than grepdry was built with gets a hint, since
 // the built-in parser may not know the newer syntax.
 func TestGoParseErrorNamesTheGoVersion(t *testing.T) {

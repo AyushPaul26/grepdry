@@ -19,6 +19,6 @@ jobs:
       # GitHub's Ubuntu runners have both. If your Python code needs a newer Python than
       # the runner's, add actions/setup-python first; grepdry picks the version your
       # project declares (pyproject.toml, .python-version) from those installed.
-      # Pin a release, so that a new version can't change the index unexpectedly.
-      - run: go install github.com/rifflock/grepdry@latest
+      # The version that wrote your index, so that a new version can't change it unexpectedly.
+      - run: go install github.com/rifflock/grepdry@{{version}}
       - run: grepdry check

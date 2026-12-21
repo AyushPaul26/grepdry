@@ -136,9 +136,12 @@ internal/index/text.go · startsPhrase(prev, next string) bool · startsPhrase r
 internal/index/text.go · stripTickets(text string, ticket *regexp.Regexp) string · stripTickets removes ticket references, which tell a reader nothing about what the code does.
 internal/index/text.go · tidySignature(sig string) string · tidySignature puts a signature on one line, as if it had been written that way.
 internal/index/text.go · truncate(s string, limit int) string · truncate shortens s to at most limit characters, ending it with "…" when cut.
-internal/templates/templates.go · Render(name, outDir, regenerate string, index []IndexFile) (string, bool) · Render returns a template filled in for a repo, and false for an unknown name.
+internal/templates/templates.go · Render(name string, v Vars) (string, bool) · Render returns a template filled in for a repo, and false for an unknown name.
+internal/templates/templates.go · examples(v Vars) string · examples returns example searches, run against the file an agent most often needs: the largest index of functions, preferring code over SQL.
 internal/templates/templates.go · type IndexFile struct · IndexFile is one index file of a repo and what it lists.
+internal/templates/templates.go · type Vars struct · Vars fills in a template for one repo.
 main.go · check(r *index.Result, w io.Writer) int · check reports every problem with the committed index and returns the exit code.
+main.go · countEntries(file string) int · countEntries returns the number of entries in an index file, or 0 if it can't be read.
 main.go · currentVersion() string · currentVersion returns the release version, or the module version of a go install.
 main.go · findRoot(dir string) (string, error) · findRoot returns the nearest directory with a grepdry.json, else the top of the git repo, else the directory itself.
 main.go · growthMessage(g index.Growth) string · growthMessage explains a ratchet failure and how to fix it.

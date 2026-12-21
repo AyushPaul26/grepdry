@@ -86,15 +86,21 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(err)
 		}
-		var files []templates.IndexFile
+		v := templates.Vars{OutDir: c.OutDir, Regenerate: c.RegenerateCommand, Version: "latest"}
+		// A local build ("v0.0.0-…+dirty") can't be installed, so it keeps @latest.
+		if ver := currentVersion(); strings.HasPrefix(ver, "v") && !strings.Contains(ver, "+") {
+			v.Version = ver
+		}
 		for _, a := range c.Areas {
 			about := a.Description
 			if about == "" {
 				about = a.Name
 			}
-			files = append(files, templates.IndexFile{Path: path.Join(c.OutDir, a.Name+".txt"), About: about})
+			file := path.Join(c.OutDir, a.Name+".txt")
+			v.Index = append(v.Index, templates.IndexFile{Path: file, About: about, Lang: a.Lang,
+				Components: len(a.Kinds) == 1 && a.Kinds[0] == "component", Entries: countEntries(filepath.Join(root, file))})
 		}
-		text, ok := templates.Render(rest[0], c.OutDir, c.RegenerateCommand, files)
+		text, ok := templates.Render(rest[0], v)
 		if !ok {
 			return fail(fmt.Errorf("unknown snippet %q (use agents, review or ci)", rest[0]))
 		}
@@ -230,6 +236,21 @@ func findRoot(dir string) (string, error) {
 			return top, nil
 		}
 	}
+}
+
+// countEntries returns the number of entries in an index file, or 0 if it can't be read.
+func countEntries(file string) int {
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, line := range strings.Split(string(raw), "\n") {
+		if line != "" && !strings.HasPrefix(line, "#") {
+			n++
+		}
+	}
+	return n
 }
 
 // currentVersion returns the release version, or the module version of a go install.

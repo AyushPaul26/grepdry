@@ -17,9 +17,7 @@ check whether it already exists:
   them. Pair them with a purpose (`valid.*uuid`), or search descriptions only by matching
   after the second ` · `.
 
-      grep -iE 'valid.*uuid|is.?uuid' {{first}}
-      grep -iE 'iso.?8601|timestamp' {{first}}
-      grep -iE ' · [^·]* · .*(retry|backoff)' {{first}}     # descriptions only
+{{examples}}
 
 Never read a whole index file; they are large.
 
