@@ -25,6 +25,9 @@
         "class",
         "constant"
       ],
+      "exclude": [
+        "web/src/components/ui/**"
+      ],
       "framework": "nextjs",
       "description": "exported TypeScript and JavaScript functions, classes, methods, hooks and constants"
     },
@@ -34,8 +37,18 @@
       "kinds": [
         "component"
       ],
+      "exclude": [
+        "web/src/components/ui/**"
+      ],
       "framework": "nextjs",
       "description": "exported React components"
+    },
+    {
+      "name": "ts-ui",
+      "lang": "ts",
+      "root": "web/src/components/ui",
+      "description": "vendored UI primitives (shadcn/ui) in web/src/components/ui",
+      "ratchet": false
     }
   ]
 }

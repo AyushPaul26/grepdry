@@ -225,10 +225,97 @@ func Detect(root string) (*Config, error) {
 		c.Areas = append(c.Areas, Area{Name: "ts-components", Lang: "ts", Kinds: []string{"component"},
 			Framework: framework, Description: "exported React components"})
 	}
+	if kits, err := uiKits(root, files); err != nil {
+		return nil, err
+	} else if len(kits) > 0 && hasTS(c.Areas) {
+		// A vendored kit gets its own area, so agents still find its primitives but its
+		// undocumented code doesn't hide the project's own in the ratchet.
+		off := false
+		for i := range c.Areas {
+			if c.Areas[i].Lang == "ts" {
+				for _, kit := range kits {
+					c.Areas[i].Exclude = append(c.Areas[i].Exclude, kit+"/**")
+				}
+			}
+		}
+		for i, kit := range kits {
+			name := "ts-ui"
+			if len(kits) > 1 {
+				name = fmt.Sprintf("ts-ui-%d", i+1)
+			}
+			c.Areas = append(c.Areas, Area{Name: name, Lang: "ts", Root: kit, Ratchet: &off,
+				Description: "vendored UI primitives (shadcn/ui) in " + kit})
+		}
+	}
 	if len(c.Areas) == 0 {
 		return nil, errors.New("found no Go, Python, SQL functions, TypeScript or JavaScript to index here")
 	}
 	return &c, c.prepare()
+}
+
+// hasTS reports whether any area indexes TypeScript or JavaScript.
+func hasTS(areas []Area) bool {
+	for _, a := range areas {
+		if a.Lang == "ts" {
+			return true
+		}
+	}
+	return false
+}
+
+// uiKits returns the folders that shadcn/ui copies its components into, as named by
+// each components.json, when they hold files.
+func uiKits(root string, files []string) ([]string, error) {
+	var kits []string
+	for _, f := range files {
+		if path.Base(f) != "components.json" {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		if err != nil {
+			return nil, err
+		}
+		var cfg struct {
+			Schema   string `json:"$schema"`
+			Tailwind any    `json:"tailwind"`
+			Aliases  struct {
+				UI         string `json:"ui"`
+				Components string `json:"components"`
+			} `json:"aliases"`
+		}
+		if json.Unmarshal(raw, &cfg) != nil || (!strings.Contains(cfg.Schema, "shadcn") && cfg.Tailwind == nil) {
+			continue
+		}
+		ui := cfg.Aliases.UI
+		if ui == "" && cfg.Aliases.Components != "" {
+			ui = cfg.Aliases.Components + "/ui"
+		}
+		if ui == "" {
+			ui = "components/ui"
+		}
+		// "@/components/ui" is relative to the project, or to its src folder.
+		if i := strings.Index(ui, "/"); i >= 0 && strings.Trim(ui[:i], "@~#") == "" {
+			ui = ui[i+1:]
+		}
+		dir := path.Dir(f)
+		for _, cand := range []string{path.Join(dir, ui), path.Join(dir, "src", ui)} {
+			if hasFilesUnder(files, cand) {
+				kits = append(kits, cand)
+				break
+			}
+		}
+	}
+	return kits, nil
+}
+
+// hasFilesUnder reports whether any file is inside dir.
+func hasFilesUnder(files []string, dir string) bool {
+	for _, f := range files {
+		if strings.HasPrefix(f, dir+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // WriteConfig detects a config and saves it. It refuses to replace an existing file.

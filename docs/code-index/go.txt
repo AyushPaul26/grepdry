@@ -88,9 +88,12 @@ internal/index/config.go · Detect(root string) (*Config, error) · Detect build
 internal/index/config.go · LoadConfig(root string) (*Config, error) · LoadConfig reads grepdry.json, or detects a config when there is none.
 internal/index/config.go · WriteConfig(root string) error · WriteConfig detects a config and saves it.
 internal/index/config.go · const ConfigName = "grepdry.json" · ConfigName is the config file looked for at the repo root.
+internal/index/config.go · hasFilesUnder(files []string, dir string) bool · hasFilesUnder reports whether any file is inside dir.
+internal/index/config.go · hasTS(areas []Area) bool · hasTS reports whether any area indexes TypeScript or JavaScript.
 internal/index/config.go · type Area struct · Area is one index file: the entries of one language, optionally narrowed to a directory and to certain kinds.
 internal/index/config.go · type Config struct · Config says which parts of a repo are indexed, and where the index goes.
 internal/index/config.go · type Limits struct · Limits caps the length of index fields, in characters.
+internal/index/config.go · uiKits(root string, files []string) ([]string, error) · uiKits returns the folders that shadcn/ui copies its components into, as named by each components.json, when they hold files.
 internal/index/files.go · compileGlobs(globs []string) (*regexp.Regexp, error) · compileGlobs turns globs into one regexp matching any of them, or nil for none.
 internal/index/files.go · globPattern(glob string) string · globPattern translates a glob with *, **,?
 internal/index/files.go · hasExtension(file string, extensions []string) bool · hasExtension reports whether a path ends in one of the extensions.

@@ -105,6 +105,11 @@ client:
 { "name": "ts-functions", "lang": "ts", "exclude": ["src/types/supabase.ts", "src/api/client/**"] }
 ```
 
+UI kits copied into the repo, such as shadcn/ui, stay in the index, so agents use the
+existing dialog instead of building another. When `grepdry init` finds a shadcn
+`components.json`, it gives the kit's folder its own `ts-ui` area with `"ratchet": false`,
+so the kit's undocumented components don't hide the count for your own code.
+
 Constants count as entries, so the ratchet asks for their docs too. An agent that can't find
 a status list will define it again, just as it would a helper.
 
