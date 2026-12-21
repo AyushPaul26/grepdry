@@ -22,13 +22,20 @@ internal/extract/runtime.go · readText(root, dir, name string) string · readTe
 internal/extract/runtime.go · tomlValue(text, table, key string) string · tomlValue reads a string value from a TOML table, or the first string of an array value.
 internal/extract/runtime.go · toolVersions(text string, tools ...string) string · toolVersions reads a tool's version from an asdf .tool-versions file.
 internal/extract/sql.go · DefinesSQLFunction(src []byte) bool · DefinesSQLFunction reports whether SQL source creates a function or procedure.
-internal/extract/sql.go · SQL(root string, files []string) ([]Entry, error) · SQL extracts CREATE FUNCTION and CREATE PROCEDURE statements.
+internal/extract/sql.go · SQL(root string, paths []string) ([]Entry, error) · SQL extracts CREATE FUNCTION and CREATE PROCEDURE statements, as the database has them now.
 internal/extract/sql.go · balanced(src string, start int) (string, int) · balanced reads from just after an opening parenthesis to its match.
 internal/extract/sql.go · countArgs(args string) int · countArgs counts the top-level, comma-separated items in an argument list.
 internal/extract/sql.go · dashesAbove(src string, offset int) string · dashesAbove returns the run of -- comment lines directly above an offset.
+internal/extract/sql.go · digitRun(s string) int · digitRun returns the length of the run of digits at the start of s.
+internal/extract/sql.go · isDownMigration(p string) bool · isDownMigration reports whether a migration file undoes another, as down.sql in Diesel, *.down.sql in golang-migrate and U1__*.sql in Flyway do.
+internal/extract/sql.go · migrationLess(a, b string) bool · migrationLess orders migration files as their tools run them: by the numbers in their names, so V2 comes before V10, with Flyway's repeatable R__ files last.
+internal/extract/sql.go · migrationStream(p string) string · migrationStream returns the migrations folder a file belongs to, such as "supabase/migrations", or "" when it is not in one.
+internal/extract/sql.go · naturalLess(a, b string) bool · naturalLess compares strings with runs of digits compared as numbers.
 internal/extract/sql.go · qualified(src string, m []int) string · qualified returns the matched name, with its schema unless that is the default one.
+internal/extract/sql.go · sqlEvents(f sqlFile) []sqlEvent · sqlEvents returns a file's statements in the order they appear.
 internal/extract/sql.go · sqlLiteral(src string) string · sqlLiteral decodes a string literal: '…' segments, which SQL joins when they are adjacent, or a dollar-quoted string.
 internal/extract/sql.go · unquoteIdentifiers(sql string) string · unquoteIdentifiers drops the double quotes from lowercase identifiers, which mean the same without them, so the "text" and "public"."users" that pg_dump and Supabase write read as text and public.users.
+internal/extract/sql.go · upSections(src string) string · upSections drops the down sections of a file that holds both, as dbmate's "-- migrate:down" and goose's "-- +goose Down" mark them.
 internal/extract/typescript.go · TypeScript(root string, files []string) (Output, error) · TypeScript extracts exported functions, hooks, components and classes from TS and JS files.
 internal/extract/typescript.go · nodePin(spec, source string) *requirement · nodePin reads a pinned Node version such as "22.11.0", "v22" or "lts/iron".
 internal/extract/typescript.go · nodeSpec(root, dir string) *requirement · nodeSpec reads the Node version a folder declares: a version manager's pin first, then package.json.

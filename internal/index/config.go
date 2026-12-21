@@ -199,7 +199,7 @@ func Detect(root string) (*Config, error) {
 		if err := probe.prepare(); err != nil {
 			return nil, err
 		}
-		found, outsideMigrations := false, false
+		found := false
 		for _, f := range files {
 			if !probe.Areas[0].covers(f) {
 				continue
@@ -212,14 +212,9 @@ func Detect(root string) (*Config, error) {
 				if !extract.DefinesSQLFunction(src) {
 					continue
 				}
-				outsideMigrations = outsideMigrations || !strings.Contains("/"+f, "/migrations/")
 			}
 			found = true
 			jsx = jsx || (a.Lang == "ts" && hasExtension(f, []string{".tsx", ".jsx"}))
-		}
-		if outsideMigrations {
-			// Migrations repeat old versions of functions defined elsewhere.
-			a.Exclude = []string{"**/migrations/**"}
 		}
 		if found {
 			c.Areas = append(c.Areas, a)

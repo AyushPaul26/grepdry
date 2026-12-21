@@ -27,6 +27,9 @@ the index much larger.
 ## The generator
 
 **Each language uses its own parser.** SQL is the exception and uses regular expressions.
+SQL migrations are replayed rather than read one file at a time. Otherwise every
+`CREATE OR REPLACE` would add another copy, and dropped functions would linger. The index
+would then point agents at old definitions.
 Files are parsed one at a time without type checking, which is fast and needs none of your
 dependencies.
 

@@ -13,9 +13,6 @@
     {
       "name": "sql",
       "lang": "sql",
-      "exclude": [
-        "**/migrations/**"
-      ],
       "description": "SQL functions and procedures"
     },
     {

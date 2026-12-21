@@ -87,6 +87,22 @@ the project.
 Tests, stories, mocks, generated files and Next.js entry files are left out. So are CommonJS
 `module.exports`.
 
+### SQL functions: migrations and schema folders
+
+SQL functions are indexed as the database has them now. That works whether you keep functions
+in migrations, in a declarative schema folder (such as Supabase's `supabase/schemas`), or both.
+
+- **Migrations** are files in a `migrations`, `migration` or `migrate` folder. grepdry replays
+  each folder in the order the migrations run, sorting numbers by value so `V2` comes before
+  `V10`. The latest `CREATE` of a function wins and `DROP FUNCTION` removes it. Functions are
+  matched by name and number of arguments.
+- **Down migrations are skipped:** `down.sql` (Diesel), `*.down.sql` (golang-migrate), Flyway
+  `U1__*.sql` files, and the down half of dbmate (`-- migrate:down`) and goose
+  (`-- +goose Down`) files.
+- **Any other SQL file is a schema file.** A function defined there wins over its migration
+  copy, so the index points at the definition you edit. Functions found only in migrations
+  are still indexed.
+
 ## Configuration
 
 `grepdry init` writes a `grepdry.json` like this one. Each area becomes one index file.
