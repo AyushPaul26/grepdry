@@ -34,16 +34,17 @@ def signature(lines, node):
     header[-1] = header[-1][: end[1]]
     for (row, left), (_, right) in reversed(comments):
         header[row - 1] = header[row - 1][:left].rstrip() + header[row - 1][right:]
-    return re.sub(r"^(async\s+)?def\s+", lambda m: "async " if m.group(1) else "", "".join(header))
+    return re.sub(r"^(async\s+)?def\s+", lambda m: "async " if m.group(1) else "", "".join(header).lstrip())
 
 
 def comment_above(lines, node):
     """Returns the run of # comments directly above a declaration and its decorators."""
-    row = min([node.lineno] + [d.lineno for d in node.decorator_list]) - 2
+    row = min([node.lineno] + [d.lineno for d in getattr(node, "decorator_list", [])]) - 2
     found = []
-    while row >= 0 and lines[row].startswith("#"):
-        if not DIRECTIVE.match(lines[row]):
-            found.append(lines[row].lstrip("#").strip())
+    while row >= 0 and lines[row].lstrip().startswith("#"):
+        line = lines[row].strip()
+        if not DIRECTIVE.match(line):
+            found.append(line.lstrip("#").lstrip(":").strip())  # "#:" documents a constant
         row -= 1
     return "\n".join(reversed(found))
 
@@ -56,6 +57,79 @@ def is_overload(node):
     )
 
 
+CONSTANT = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$|^[A-Z][A-Z0-9]{1,}$")
+TYPE_FACTORIES = {"TypeVar", "ParamSpec", "TypeVarTuple", "NewType"}
+
+
+def constant(lines, node):
+    """Returns the source of a public UPPER_CASE module constant, or None.
+
+    TypeVar and its kin are left out: they name types, not values anyone reuses.
+    """
+    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+    if len(targets) != 1 or not isinstance(targets[0], ast.Name) or not CONSTANT.match(targets[0].id):
+        return None
+    value = node.value
+    if value is None:
+        return None
+    if isinstance(value, ast.Call):
+        func = value.func
+        if getattr(func, "id", None) in TYPE_FACTORIES or getattr(func, "attr", None) in TYPE_FACTORIES:
+            return None
+    text = "".join(lines[node.lineno - 1 : node.end_lineno])
+    return text[:400]
+
+
+def docstring_after(body, i):
+    """Returns the string literal right after a statement, which documents it by convention."""
+    if i + 1 < len(body):
+        nxt = body[i + 1]
+        if isinstance(nxt, ast.Expr) and isinstance(nxt.value, ast.Constant) and isinstance(nxt.value.value, str):
+            return nxt.value.value
+    return ""
+
+
+SELF = re.compile(r"\((?:self|cls)\s*(?:,\s*|(?=\)))")
+
+
+def entries(path, tree, lines):
+    """Yields the entries of one parsed file."""
+    body = tree.body
+    for i, node in enumerate(body):
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            text = constant(lines, node)
+            if text is not None:
+                doc = comment_above(lines, node) or docstring_after(body, i)
+                yield {"kind": "constant", "path": path, "sig": text.strip(), "doc": doc}
+            continue
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if is_overload(node) or node.name == "main":
+            continue
+        is_class = isinstance(node, ast.ClassDef)
+        yield {
+            "kind": "class" if is_class else "function",
+            "path": path,
+            "sig": signature(lines, node),
+            "doc": ast.get_docstring(node) or comment_above(lines, node),
+        }
+        if not is_class:
+            continue
+        for member in node.body:
+            if not isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if member.name.startswith("_") or is_overload(member):
+                continue
+            sig = SELF.sub("(", signature(lines, member), count=1)
+            is_async = sig.startswith("async ")
+            yield {
+                "kind": "method",
+                "path": path,
+                "sig": ("async " if is_async else "") + node.name + "." + sig[len("async ") if is_async else 0 :],
+                "doc": ast.get_docstring(member) or comment_above(lines, member),
+            }
+
+
 def main():
     errors = []
     for path in filter(None, sys.stdin.buffer.read().decode("utf-8").split("\0")):
@@ -66,21 +140,12 @@ def main():
             encoding, _ = tokenize.detect_encoding(io.BytesIO(raw).readline)
             text = raw.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
             lines = io.StringIO(text).readlines()
-            for node in tree.body:
-                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                    continue
-                if is_overload(node):
-                    continue
-                entry = {
-                    "kind": "class" if isinstance(node, ast.ClassDef) else "function",
-                    "path": path,
-                    "sig": signature(lines, node),
-                    "doc": ast.get_docstring(node) or comment_above(lines, node),
-                }
+            for entry in entries(path, tree, lines):
                 print(json.dumps(entry))
         except (SyntaxError, ValueError, OSError, tokenize.TokenError) as err:
             errors.append(f"{path}: {err}")
     if errors:
         sys.exit("\n".join(errors))
+
 
 main()

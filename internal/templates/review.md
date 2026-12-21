@@ -1,7 +1,8 @@
 ## Check for duplicated code
 
-**Code that already exists.** For every function, hook, component, class or SQL function the
-diff adds, exported or not, search the index **on the base branch** by what the code does:
+**Code that already exists.** For every function, method, hook, component, class, constant
+or SQL function the diff adds, exported or not, search the index **on the base branch** by
+what the code does:
 
     git grep -iE '<two or three purpose words>' <base> -- '{{outDir}}/*.txt'
 

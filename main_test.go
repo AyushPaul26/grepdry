@@ -421,7 +421,7 @@ func TestConfigErrors(t *testing.T) {
 		`{"areas": [{"name": "a", "lang": "cobol"}]}`:                           "unknown lang",
 		`{"areas": [{"name": "../a", "lang": "go"}]}`:                           "area name",
 		`{"areas": [{"name": "a", "lang": "go"}, {"name": "A", "lang": "go"}]}`: "listed twice",
-		`{"areas": [{"name": "a", "lang": "go", "kinds": ["method"]}]}`:         "unknown kind",
+		`{"areas": [{"name": "a", "lang": "go", "kinds": ["widget"]}]}`:         "unknown kind",
 		`{"outDir": "../x", "areas": [{"name": "a", "lang": "go"}]}`:            "inside the repo",
 		`{"aeras": []}`: "unknown field",
 	} {

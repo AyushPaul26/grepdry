@@ -3,7 +3,7 @@
 **Your coding agent keeps rewriting code you already have. grepdry helps it look first.**
 
 grepdry writes a plain-text index of your repo, with one line for each reusable function,
-hook, component and class:
+method, hook, component, class and constant:
 
 ```
 web/src/utils/format.ts · formatCurrency(value: number): string · Formats a number as US currency.
@@ -46,10 +46,10 @@ Run `grepdry generate` after you add, rename or re-document code, and commit the
 
 | Language | What is indexed | What you need installed |
 |---|---|---|
-| Go | top-level functions, exported or not | nothing |
+| Go | functions and methods, exported or not; types; exported constants and variables | nothing |
 | SQL | functions and procedures | nothing |
-| Python | top-level functions and classes | Python 3.9 or later |
-| TypeScript, JavaScript | exported functions, hooks, components and classes | Node 18 or later |
+| Python | top-level functions and classes; public methods; public `UPPER_CASE` constants | Python 3.9 or later |
+| TypeScript, JavaScript | exported functions, classes, hooks and components; public methods of exported classes; exported constants with a literal value; renamed re-exports (`export { X as Y } from "./x"`) | Node 18 or later |
 
 You only need the runtimes for languages your repo uses. Your code is parsed, never run, and
 its dependencies don't need to be installed.
@@ -84,8 +84,21 @@ JavaScript are always parsed by grepdry's bundled TypeScript parser, so the inde
 change with what's in `node_modules`. Only the Node version that runs the parser comes from
 the project.
 
-Tests, stories, mocks, generated files and Next.js entry files are left out. So are CommonJS
-`module.exports`.
+Left out by default:
+- tests, fixtures, mocks, stubs and stories, including `test/`, `e2e/` and `.storybook/`
+  folders
+- generated files: any file whose first lines say `@generated`, `Code generated`, or
+  "generated" with "do not edit"
+- entry points that only a framework or runtime calls: Go and Python `main()`, Next.js
+  entry files, and Cloudflare `WorkerEntrypoint`, `DurableObject` and `WorkflowEntrypoint`
+  classes
+- private methods, SQL `pg_temp` functions and CommonJS `module.exports`
+
+`grepdry init` lists the folders with the most entries. If any of them hold scripts or other
+code nobody reuses, add them to an area's `exclude`.
+
+Constants count as entries, so the ratchet asks for their docs too. An agent that can't find
+a status list will define it again, just as it would a helper.
 
 ### SQL functions: migrations and schema folders
 
@@ -110,7 +123,7 @@ in migrations, in a declarative schema folder (such as Supabase's `supabase/sche
 ```json
 {
   "areas": [
-    { "name": "web-functions", "lang": "ts", "root": "web/src", "kinds": ["function", "hook", "class"], "framework": "nextjs" },
+    { "name": "web-functions", "lang": "ts", "root": "web/src", "kinds": ["function", "method", "hook", "class", "constant"], "framework": "nextjs" },
     { "name": "web-components", "lang": "ts", "root": "web/src", "kinds": ["component"], "framework": "nextjs" },
     { "name": "backend", "lang": "go", "root": "backend", "exclude": ["**/gen/**"] }
   ]
@@ -122,7 +135,7 @@ in migrations, in a declarative schema folder (such as Supabase's `supabase/sche
 | `name` | The index file's name, without `.txt`. |
 | `lang` | `go`, `python`, `sql` or `ts` (which includes JavaScript). |
 | `root` | The directory to index. Default: the whole repo. |
-| `kinds` | Any of `function`, `hook`, `component` and `class`. Default: all. |
+| `kinds` | Any of `function`, `method`, `hook`, `component`, `class`, `type` and `constant`. Default: all. |
 | `exclude` | Extra globs to leave out. |
 | `framework` | `nextjs` leaves out files that Next.js calls itself, such as `page.tsx`. |
 | `ratchet` | `false` allows new undocumented entries. Default: `true`. Each area's ceiling is kept in `ratchet.json` in `outDir`. To accept the current count as the new ceiling, such as after changing `exclude`, delete the area's line there and run `grepdry generate`. |
@@ -132,7 +145,7 @@ in migrations, in a declarative schema folder (such as Supabase's `supabase/sche
 |---|---|
 | `outDir` | `docs/code-index` |
 | `regenerateCommand` | `grepdry generate` (shown in error messages) |
-| `ticketPrefix` | A regex for ticket references to strip, such as `PROJ-123:` |
+| `ticketPattern` | A regex for ticket references to remove from docs, anywhere in the first sentence. Default: `PROJ-123:` at the start, or `(PROJ-123)` anywhere. |
 | `limits` | `{ "signature": 200, "doc": 220 }` characters |
 
 Set `GREPDRY_PYTHON` or `GREPDRY_NODE` to use a specific interpreter (see

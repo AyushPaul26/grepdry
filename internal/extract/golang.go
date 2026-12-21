@@ -16,9 +16,9 @@ import (
 	"strings"
 )
 
-// Go extracts top-level functions, exported or not. Methods are left out because
-// they are found through their type. Go is parsed in-process, by the parser of the Go
-// release grepdry was built with.
+// Go extracts functions and methods, exported or not, type declarations, and exported
+// constants and variables. Go is parsed in-process, by the parser of the Go release
+// grepdry was built with.
 func Go(root string, files []string) (Output, error) {
 	entries, err := parseGo(root, files)
 	if err != nil {
@@ -27,7 +27,7 @@ func Go(root string, files []string) (Output, error) {
 	return Output{Entries: entries}, err
 }
 
-// parseGo reads each file with go/parser and collects its top-level functions.
+// parseGo reads each file with go/parser and collects its top-level declarations.
 func parseGo(root string, files []string) ([]Entry, error) {
 	var entries []Entry
 	var errs []error
@@ -46,25 +46,94 @@ func parseGo(root string, files []string) ([]Entry, error) {
 		if ast.IsGenerated(file) {
 			continue
 		}
-		for _, decl := range file.Decls {
-			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Recv != nil || fn.Name.Name == "main" || fn.Name.Name == "init" || fn.Name.Name == "_" {
-				continue
-			}
-			var sig bytes.Buffer
-			if err := printer.Fprint(&sig, fset, fn.Type); err != nil {
+		show := func(node any) string {
+			var b bytes.Buffer
+			if err := printer.Fprint(&b, fset, node); err != nil {
 				errs = append(errs, err)
-				continue
 			}
-			entries = append(entries, Entry{
-				Kind: "function",
-				Path: path,
-				Sig:  fn.Name.Name + strings.TrimPrefix(sig.String(), "func"),
-				Doc:  fn.Doc.Text(),
-			})
+			return b.String()
+		}
+		add := func(kind, sig, doc string) {
+			entries = append(entries, Entry{Kind: kind, Path: path, Sig: sig, Doc: doc})
+		}
+		for _, decl := range file.Decls {
+			switch d := decl.(type) {
+			case *ast.FuncDecl:
+				name := d.Name.Name
+				sig := strings.TrimPrefix(show(d.Type), "func")
+				if d.Recv == nil {
+					if name == "main" || name == "init" || name == "_" {
+						continue
+					}
+					add("function", name+sig, d.Doc.Text())
+				} else if len(d.Recv.List) == 1 {
+					add("method", "("+show(d.Recv.List[0].Type)+")."+name+sig, d.Doc.Text())
+				}
+			case *ast.GenDecl:
+				goDecl(d, show, add)
+			}
 		}
 	}
 	return entries, errors.Join(errs...)
+}
+
+// goDecl adds the types, and the exported constants and variables, of one type,
+// const or var declaration. A spec without its own doc takes the group's.
+func goDecl(d *ast.GenDecl, show func(any) string, add func(kind, sig, doc string)) {
+	docOf := func(own, trailing *ast.CommentGroup) string {
+		for _, c := range []*ast.CommentGroup{own, trailing, d.Doc} {
+			if text := c.Text(); text != "" {
+				return text
+			}
+		}
+		return ""
+	}
+	var lastType string // a const without values repeats the type above it, as in iota blocks
+	for i, spec := range d.Specs {
+		switch sp := spec.(type) {
+		case *ast.TypeSpec:
+			if sp.Name.Name == "_" {
+				continue
+			}
+			sig := "type " + sp.Name.Name
+			if sp.TypeParams != nil {
+				sig += show(sp.TypeParams)
+			}
+			if sp.Assign.IsValid() {
+				sig += " ="
+			}
+			switch sp.Type.(type) {
+			case *ast.StructType:
+				sig += " struct"
+			case *ast.InterfaceType:
+				sig += " interface"
+			default:
+				sig += " " + show(sp.Type)
+			}
+			add("type", sig, docOf(sp.Doc, sp.Comment))
+		case *ast.ValueSpec:
+			typ, values := "", ""
+			if sp.Type != nil {
+				typ = " " + show(sp.Type)
+			}
+			if len(sp.Values) > 0 {
+				lastType = typ
+			} else if d.Tok == token.CONST && i > 0 {
+				typ = lastType
+			}
+			for j, name := range sp.Names {
+				if !name.IsExported() {
+					continue
+				}
+				if j < len(sp.Values) {
+					values = " = " + show(sp.Values[j])
+				} else if len(sp.Values) == 1 {
+					values = " = " + show(sp.Values[0])
+				}
+				add("constant", d.Tok.String()+" "+name.Name+typ+values, docOf(sp.Doc, sp.Comment))
+			}
+		}
+	}
 }
 
 var goDirective = regexp.MustCompile(`(?m)^go\s+(\S+)`)

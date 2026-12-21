@@ -113,3 +113,11 @@ func TestNaturalOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionFunctionsAreSkipped(t *testing.T) {
+	expectLines(t, sqlIndex(t, map[string]string{
+		"scripts/check.sql": "CREATE FUNCTION pg_temp.check_refs() RETURNS int" + fnBody + "CREATE FUNCTION kept() RETURNS int" + fnBody,
+	}),
+		"scripts/check.sql · kept() → int · ",
+	)
+}

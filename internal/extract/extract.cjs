@@ -2,6 +2,7 @@
 // named on stdin.
 "use strict";
 const fs = require("node:fs");
+const { posix } = require("node:path");
 const ts = require("./typescript.cjs");
 
 const WRAPPERS = new Set(["forwardRef", "memo", "cache", "observer"]);
@@ -72,6 +73,7 @@ function extract(path, text) {
   const jsx = /\.[jt]sx$/.test(path);
   const locals = new Map(); // name -> { stmt, node, declaration? }
   const exported = []; // { name, local } with local a value from the map above
+  const reexports = [];
 
   const hasModifier = (node, kind) => node.modifiers?.some((m) => m.kind === kind);
 
@@ -85,16 +87,24 @@ function extract(path, text) {
       const overload = ts.isFunctionDeclaration(stmt) && !stmt.body;
       declared.push([stmt.name.text, { node: stmt, doc, overload }]);
     } else if (ts.isVariableStatement(stmt)) {
+      const isConst = (stmt.declarationList.flags & ts.NodeFlags.Const) !== 0;
       for (const d of stmt.declarationList.declarations) {
         if (ts.isIdentifier(d.name) && d.initializer)
-          declared.push([d.name.text, { node: d.initializer, type: d.type, doc: docOf(stmt, sf) }]);
+          declared.push([d.name.text, { node: d.initializer, type: d.type, doc: docOf(stmt, sf), isConst }]);
       }
     }
     for (const [name, local] of declared) {
       locals.set(name, local);
       if (isExport) exported.push({ name, local: name });
     }
-    if (ts.isExportDeclaration(stmt) && !stmt.moduleSpecifier && !stmt.isTypeOnly && stmt.exportClause?.elements) {
+    if (ts.isExportDeclaration(stmt) && stmt.moduleSpecifier && !stmt.isTypeOnly && stmt.exportClause?.elements) {
+      // export { X as Y } from "./m": Y is the name the rest of the code is meant to use.
+      for (const el of stmt.exportClause.elements) {
+        const original = el.propertyName?.text;
+        if (el.isTypeOnly || !original || original === el.name.text || el.name.text === "default") continue;
+        reexports.push({ name: el.name.text, original, from: stmt.moduleSpecifier.text, doc: docOf(stmt, sf), path });
+      }
+    } else if (ts.isExportDeclaration(stmt) && !stmt.moduleSpecifier && !stmt.isTypeOnly && stmt.exportClause?.elements) {
       for (const el of stmt.exportClause.elements) {
         const local = (el.propertyName ?? el.name).text;
         exported.push({ name: el.name.text === "default" ? local : el.name.text, local });
@@ -125,8 +135,10 @@ function extract(path, text) {
     let sig;
     if (ts.isClassLike(node)) {
       const heritage = (node.heritageClauses ?? []).map((h) => " " + textOf(h, sf)).join("");
+      if (ENTRYPOINTS.test(heritage)) continue; // the platform calls these, not other code
       kind = /^ extends (React\.)?(Pure)?Component\b/.test(heritage) ? "component" : "class";
       sig = `class ${name}${typeParams(node, sf)}${heritage}`;
+      if (kind === "class") entries.push(...methodsOf(node, name, sf));
     } else if (ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
       const params = `${typeParams(node, sf)}(${node.parameters.map((p) => textOf(p, sf)).join(", ")})`;
       const returns = node.type ? `: ${textOf(node.type, sf)}` : "";
@@ -134,22 +146,99 @@ function extract(path, text) {
       const annotated = type && !node.type ? `: ${textOf(type, sf)} =` : "";
       sig = `${async}${name}${annotated ? annotated + " " : ""}${params}${returns}`;
     } else if (isHook && ts.isCallExpression(node)) {
-      sig = name; // a hook built by a factory, such as a store
+      // A hook built by a factory, such as a store: show the call that builds it.
+      const typeArgs = node.typeArguments?.length ? `<${node.typeArguments.map((a) => textOf(a, sf)).join(", ")}>` : "";
+      sig = `${name} = ${textOf(node.expression, sf)}${typeArgs}(…)`;
+    } else if (found.isConst && isLiteral(node)) {
+      kind = "constant";
+      const value = textOf(found.node, sf).replace(/\s+/g, " ").slice(0, 400);
+      sig = `const ${name}${type ? ": " + textOf(type, sf) : ""} = ${value}`;
     } else continue;
-    entries.push({ kind, path, sig, doc });
+    entries.push({ kind, path, sig, doc, name });
   }
-  return entries;
+  return { entries, reexports };
+}
+
+// Base classes of entry points that a platform such as Cloudflare Workers calls.
+const ENTRYPOINTS = /\bextends\s+(WorkerEntrypoint|DurableObject|WorkflowEntrypoint)\b/;
+
+/** Returns the public methods of a class: not private, protected or #private. */
+function methodsOf(cls, className, sf) {
+  const out = [];
+  for (const m of cls.members) {
+    if (!ts.isMethodDeclaration(m) || !m.name || ts.isPrivateIdentifier(m.name)) continue;
+    if (!(ts.isIdentifier(m.name) || ts.isStringLiteral(m.name))) continue;
+    const mods = m.modifiers ?? [];
+    if (mods.some((x) => x.kind === ts.SyntaxKind.PrivateKeyword || x.kind === ts.SyntaxKind.ProtectedKeyword)) continue;
+    const abstract = mods.some((x) => x.kind === ts.SyntaxKind.AbstractKeyword);
+    if (!m.body && !abstract) continue; // an overload signature; the implementation follows
+    const async = mods.some((x) => x.kind === ts.SyntaxKind.AsyncKeyword) ? "async " : "";
+    const params = `${typeParams(m, sf)}(${m.parameters.map((p) => textOf(p, sf)).join(", ")})`;
+    const returns = m.type ? `: ${textOf(m.type, sf)}` : "";
+    const name = `${className}.${m.name.text}`;
+    out.push({ kind: "method", path: sf.fileName, sig: `${async}${name}${params}${returns}`, doc: docOf(m, sf), name });
+  }
+  return out;
+}
+
+/** Whether an expression is a literal value: what a constant is, not code. */
+function isLiteral(expr) {
+  if (!expr) return false;
+  if (ts.isCallExpression(expr) && textOf(expr.expression, expr.getSourceFile()) === "Object.freeze")
+    return isLiteral(unwrap(expr.arguments[0]).expr);
+  if (ts.isPrefixUnaryExpression(expr)) return ts.isNumericLiteral(expr.operand);
+  return (
+    ts.isArrayLiteralExpression(expr) ||
+    ts.isObjectLiteralExpression(expr) ||
+    ts.isStringLiteral(expr) ||
+    ts.isNoSubstitutionTemplateLiteral(expr) ||
+    ts.isNumericLiteral(expr) ||
+    ts.isBigIntLiteral(expr) ||
+    expr.kind === ts.SyntaxKind.TrueKeyword ||
+    expr.kind === ts.SyntaxKind.FalseKeyword
+  );
+}
+
+const EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+
+/** Finds the indexed file a relative import such as "./sheet" or "./sheet.js" names. */
+function resolveImport(from, spec, known) {
+  if (!spec.startsWith(".")) return null;
+  const base = posix.join(posix.dirname(from), spec);
+  const stem = base.replace(/\.[cm]?[jt]sx?$/, "");
+  for (const c of [base, ...EXTENSIONS.map((e) => stem + e), ...EXTENSIONS.map((e) => `${stem}/index${e}`)])
+    if (known.has(c)) return c;
+  return null;
+}
+
+/** Turns `export { X as Y } from "./m"` into an entry for Y, described as X is. */
+function reexportEntry(re, byPath) {
+  const target = byPath.get(resolveImport(re.path, re.from, byPath) ?? "")?.find((e) => e.name === re.original);
+  if (target) {
+    const escaped = re.original.replace(/[$]/g, "\\$&");
+    const sig = target.sig.replace(new RegExp(`(^|\\s)${escaped}(?=[<(:= ]|$)`), `$1${re.name}`);
+    return { kind: target.kind, path: re.path, sig, doc: target.doc || re.doc };
+  }
+  const kind = /^use[A-Z0-9]/.test(re.name) ? "hook" : /^[A-Z]/.test(re.name) && /x$/.test(re.path) ? "component" : "function";
+  return { kind, path: re.path, sig: `${re.name} = ${re.original} from "${re.from}"`, doc: re.doc };
 }
 
 const errors = [];
-const out = [];
+const byPath = new Map(); // path -> entries
+const reexports = [];
 for (const path of fs.readFileSync(0, "utf8").split("\0").filter(Boolean)) {
   try {
-    for (const entry of extract(path, fs.readFileSync(path, "utf8"))) out.push(JSON.stringify(entry) + "\n");
+    const found = extract(path, fs.readFileSync(path, "utf8"));
+    byPath.set(path, found.entries);
+    reexports.push(...found.reexports);
   } catch (err) {
     errors.push(`${path}: ${err.message}`);
   }
 }
+const out = [];
+for (const entries of byPath.values())
+  for (const { kind, path, sig, doc } of entries) out.push(JSON.stringify({ kind, path, sig, doc }) + "\n");
+for (const re of reexports) out.push(JSON.stringify(reexportEntry(re, byPath)) + "\n");
 if (errors.length) {
   fs.writeSync(2, errors.join("\n") + "\n");
   process.exitCode = 1;

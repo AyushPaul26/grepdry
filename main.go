@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime/debug"
 	"strings"
@@ -85,7 +86,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(err)
 		}
-		text, ok := templates.Render(rest[0], c.OutDir, c.RegenerateCommand)
+		var files []templates.IndexFile
+		for _, a := range c.Areas {
+			about := a.Description
+			if about == "" {
+				about = a.Name
+			}
+			files = append(files, templates.IndexFile{Path: path.Join(c.OutDir, a.Name+".txt"), About: about})
+		}
+		text, ok := templates.Render(rest[0], c.OutDir, c.RegenerateCommand, files)
 		if !ok {
 			return fail(fmt.Errorf("unknown snippet %q (use agents, review or ci)", rest[0]))
 		}
@@ -138,6 +147,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if command == "init" {
+		if len(result.Folders) > 1 {
+			fmt.Fprintln(stdout, "\nMost entries come from:")
+			for i, f := range result.Folders {
+				if i == 8 {
+					break
+				}
+				fmt.Fprintf(stdout, "  %6d  %s\n", f.Entries, f.Path)
+			}
+			fmt.Fprintln(stdout, "If any of these hold tests, scripts or generated code, add them to an area's \"exclude\".")
+		}
 		fmt.Fprint(stdout, "\nNext:\n"+
 			"  1. Review the areas in grepdry.json.\n"+
 			"  2. grepdry snippet agents >> AGENTS.md   (or CLAUDE.md)\n"+

@@ -31,6 +31,7 @@ type interp struct {
 	why     string // how it was picked, for messages
 }
 
+// String describes the interpreter and why it was picked, for messages.
 func (r *interp) String() string {
 	return r.label() + ", " + r.why
 }
@@ -83,6 +84,7 @@ type folder struct {
 	venv string // absolute path of the interpreter
 }
 
+// pick is the cached outcome of choosing a runtime for one declaration.
 type pick struct {
 	rt      *interp
 	warning string
@@ -137,6 +139,8 @@ func (r *resolver) runtimeFor(dir string) (*interp, string, error) {
 	return p.rt, p.warning, p.err
 }
 
+// choose picks the interpreter for what a folder declares: the override, then its
+// virtual environment, then an installed version that fits, then a newer one.
 func (r *resolver) choose(f *folder) (*interp, string, error) {
 	tc, req := r.tc, f.req
 	if name := os.Getenv(tc.envVar); name != "" {

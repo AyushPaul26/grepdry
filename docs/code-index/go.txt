@@ -5,22 +5,46 @@
 internal/extract/extract.go · plain(f func(root string, files []string) ([]Entry, error)) Func · plain adapts an extractor that runs in-process and needs no runtime.
 internal/extract/extract.go · runByProject(root string, files []string, plan func(dir string) (*job, string, error), run func(*job) ([]Entry, error)) (Output, error) · runByProject groups files by the runtime their folder calls for, then extracts each group at the same time.
 internal/extract/extract.go · runJSONLines(root string, files []string, command string, args ...string) ([]Entry, error) · runJSONLines runs an extractor subprocess, feeding it NUL-separated file names on stdin and decoding one Entry per line of its stdout.
-internal/extract/golang.go · Go(root string, files []string) (Output, error) · Go extracts top-level functions, exported or not.
+internal/extract/extract.go · type Entry struct · Entry is one indexable declaration.
+internal/extract/extract.go · type Func func(root string, files []string) (Output, error) · Func extracts entries from files, given as slash-separated paths relative to root.
+internal/extract/extract.go · type Language struct · Language describes how to find and read the source files of one language.
+internal/extract/extract.go · type Output struct · Output is what an extractor found.
+internal/extract/extract.go · type job struct · A job is a group of files that one runtime extracts.
+internal/extract/extract.go · var Languages = map[string]Language{ "go": { Extensions: []string{".go"}, Exclude: []string{"*_test.go", "**/mocks/**", "**/testdata/**"}, Extract: Go }, "python": { Extensions: []string{".py"}, Excl… · Languages maps a config "lang" value to its extractor.
+internal/extract/golang.go · Go(root string, files []string) (Output, error) · Go extracts functions and methods, exported or not, type declarations, and exported constants and variables.
+internal/extract/golang.go · goDecl(d *ast.GenDecl, show func(any) string, add func(kind, sig, doc string)) · goDecl adds the types, and the exported constants and variables, of one type, const or var declaration.
 internal/extract/golang.go · goVersionHint(root string, files []string) string · goVersionHint explains a parse error when a module asks for a newer Go than grepdry was built with, whose parser may not know the newer syntax.
-internal/extract/golang.go · parseGo(root string, files []string) ([]Entry, error) · parseGo reads each file with go/parser and collects its top-level functions.
+internal/extract/golang.go · parseGo(root string, files []string) ([]Entry, error) · parseGo reads each file with go/parser and collects its top-level declarations.
 internal/extract/python.go · Python(root string, files []string) (Output, error) · Python extracts top-level functions and classes using the interpreter's own ast module.
 internal/extract/python.go · pythonSpec(root, dir string) *requirement · pythonSpec reads the Python version a folder declares.
+internal/extract/runtime.go · (*interp).String() string · String describes the interpreter and why it was picked, for messages.
+internal/extract/runtime.go · (*interp).label() string · label names the interpreter without the reason it was picked.
+internal/extract/runtime.go · (*resolver).candidates() []candidate · candidates returns every interpreter found on PATH or in a version manager, newest first.
+internal/extract/runtime.go · (*resolver).choose(f *folder) (*interp, string, error) · choose picks the interpreter for what a folder declares: the override, then its virtual environment, then an installed version that fits, then a newer one.
+internal/extract/runtime.go · (*resolver).folder(dir string) *folder · folder returns what dir, slash-separated relative to the root, and its parents declare.
+internal/extract/runtime.go · (*resolver).probe(exe string) (candidate, error) · probe runs an interpreter to learn its version and the real executable behind it, which resolves version-manager shims.
+internal/extract/runtime.go · (*resolver).rel(p string) string · rel shows a path relative to the repo root when it is inside it.
+internal/extract/runtime.go · (*resolver).report(req *requirement, found []candidate, notes []string) error · report explains in full why no runtime fits, and how to fix it.
+internal/extract/runtime.go · (*resolver).runtimeFor(dir string) (*interp, string, error) · runtimeFor picks the runtime for files in dir.
 internal/extract/runtime.go · brewPrefixes() []string · brewPrefixes are where Homebrew may be installed.
 internal/extract/runtime.go · dataHome() string · dataHome is the XDG data folder that uv, fnm and mise install into.
 internal/extract/runtime.go · envOr(name, def string) string · envOr returns the environment variable, or def when it is unset.
 internal/extract/runtime.go · firstLineOf(text string) string · firstLineOf returns the first line that is not blank or a comment.
 internal/extract/runtime.go · home() string · home returns the user's home folder, or "" when it is unknown.
 internal/extract/runtime.go · newResolver(tc *toolchain, root string) *resolver · newResolver starts a resolver for one toolchain and one run over the repo at root.
-internal/extract/runtime.go · pin(spec, source string, parts int) *requirement · pin makes a constraint from a version a tool pins, such as "3.12.4" in .python-version.
+internal/extract/runtime.go · pin(spec, source string, parts int) *requirement · pin makes a constraint from a version a tool pins, such as "3.12.4" in.python-version.
 internal/extract/runtime.go · rangeReq(spec, source string) *requirement · rangeReq makes a requirement from a range such as ">=3.12,<4".
 internal/extract/runtime.go · readText(root, dir, name string) string · readText returns a file's text, or "" when it cannot be read.
 internal/extract/runtime.go · tomlValue(text, table, key string) string · tomlValue reads a string value from a TOML table, or the first string of an array value.
-internal/extract/runtime.go · toolVersions(text string, tools ...string) string · toolVersions reads a tool's version from an asdf .tool-versions file.
+internal/extract/runtime.go · toolVersions(text string, tools ...string) string · toolVersions reads a tool's version from an asdf.tool-versions file.
+internal/extract/runtime.go · type candidate struct · A candidate is an installed interpreter and the version it reported.
+internal/extract/runtime.go · type folder struct · folder holds what a folder and its parents declare.
+internal/extract/runtime.go · type interp struct · An interp is the interpreter picked to run an extractor script.
+internal/extract/runtime.go · type pick struct · pick is the cached outcome of choosing a runtime for one declaration.
+internal/extract/runtime.go · type requirement struct · A requirement is the runtime version a project declares, such as requires-python in pyproject.toml or the version in.nvmrc.
+internal/extract/runtime.go · type resolver struct · resolver picks a runtime for each folder of a repo, reading what the folder and those above it declare.
+internal/extract/runtime.go · type toolchain struct · A toolchain says how to find the interpreter one language's extractor needs.
+internal/extract/sql.go · (sqlFunction).key() string · key identifies a function the way DROP FUNCTION does: its name and, here, its number of arguments.
 internal/extract/sql.go · DefinesSQLFunction(src []byte) bool · DefinesSQLFunction reports whether SQL source creates a function or procedure.
 internal/extract/sql.go · SQL(root string, paths []string) ([]Entry, error) · SQL extracts CREATE FUNCTION and CREATE PROCEDURE statements, as the database has them now.
 internal/extract/sql.go · balanced(src string, start int) (string, int) · balanced reads from just after an opening parenthesis to its match.
@@ -34,37 +58,80 @@ internal/extract/sql.go · naturalLess(a, b string) bool · naturalLess compares
 internal/extract/sql.go · qualified(src string, m []int) string · qualified returns the matched name, with its schema unless that is the default one.
 internal/extract/sql.go · sqlEvents(f sqlFile) []sqlEvent · sqlEvents returns a file's statements in the order they appear.
 internal/extract/sql.go · sqlLiteral(src string) string · sqlLiteral decodes a string literal: '…' segments, which SQL joins when they are adjacent, or a dollar-quoted string.
+internal/extract/sql.go · type sqlEvent struct · A sqlEvent is one statement that changes the functions: a CREATE, a DROP of one function (drop is its key, or its lowercase name when arity is -1), or a COMMENT ON (comment is the lowercase name, arity -1 when no argume…
+internal/extract/sql.go · type sqlFile struct · A sqlFile is one SQL file, or the up half of a migration that also holds its down.
+internal/extract/sql.go · type sqlFunction struct · sqlFunction is one CREATE FUNCTION or CREATE PROCEDURE statement.
 internal/extract/sql.go · unquoteIdentifiers(sql string) string · unquoteIdentifiers drops the double quotes from lowercase identifiers, which mean the same without them, so the "text" and "public"."users" that pg_dump and Supabase write read as text and public.users.
 internal/extract/sql.go · upSections(src string) string · upSections drops the down sections of a file that holds both, as dbmate's "-- migrate:down" and goose's "-- +goose Down" mark them.
 internal/extract/typescript.go · TypeScript(root string, files []string) (Output, error) · TypeScript extracts exported functions, hooks, components and classes from TS and JS files.
 internal/extract/typescript.go · nodePin(spec, source string) *requirement · nodePin reads a pinned Node version such as "22.11.0", "v22" or "lts/iron".
 internal/extract/typescript.go · nodeSpec(root, dir string) *requirement · nodeSpec reads the Node version a folder declares: a version manager's pin first, then package.json.
+internal/extract/version.go · (clause).allows(v version) bool · allows reports whether v satisfies the comparison.
+internal/extract/version.go · (constraint).allows(v version) bool · allows reports whether v satisfies any alternative of the range.
+internal/extract/version.go · (constraint).lowest() version · lowest returns the smallest lower bound across the alternatives, for advice such as "install Python 3.12 or newer", or nil when there is none.
+internal/extract/version.go · (constraint).newEnough(v version) bool · newEnough reports whether v meets the lower bounds of some alternative, ignoring its upper bounds.
+internal/extract/version.go · (version).String() string · String writes the version with dots, such as 3.12.
+internal/extract/version.go · (version).cmp(bound version) int · cmp compares v with bound over the parts the bound has, so 3.12.4 equals 3.12.
+internal/extract/version.go · (version).newer(w version) bool · newer reports whether v is a later release than w, comparing every part.
 internal/extract/version.go · parseClause(tok string) ([]clause, bool) · parseClause reads one comparison, expanding the shorthand forms into plain ones: ^3.11 is >=3.11 and =3, ~3.11 is >=3.11 and =3.11, ~=3.11 is >=3.11 and =3.
 internal/extract/version.go · parseConstraint(spec string) (constraint, bool) · parseConstraint reads a range.
 internal/extract/version.go · parseVersion(s string) (version, bool) · parseVersion reads the leading release number of s, such as 3.13 from "v3.13.0rc1" or "3.12.4/envs/web".
+internal/extract/version.go · type clause struct · A clause is one comparison, such as >=3.12.
+internal/extract/version.go · type constraint [][]clause · A constraint is a version range such as ">=3.12,<4" or "^20 || ^22": any one of its alternatives, each a set of clauses that must all hold.
+internal/extract/version.go · type version []int · A version is a dotted release number such as 3.12.4.
+internal/index/config.go · (*Area).covers(file string) bool · covers reports whether a file belongs to the area.
+internal/index/config.go · (*Area).ratcheted() bool · ratcheted reports whether the area keeps a ceiling on undocumented entries.
+internal/index/config.go · (*Area).wants(kind string) bool · wants reports whether the area lists entries of this kind.
+internal/index/config.go · (*Config).prepare() error · prepare fills in defaults and checks the config.
 internal/index/config.go · Detect(root string) (*Config, error) · Detect builds a config from the languages found in a repo.
 internal/index/config.go · LoadConfig(root string) (*Config, error) · LoadConfig reads grepdry.json, or detects a config when there is none.
 internal/index/config.go · WriteConfig(root string) error · WriteConfig detects a config and saves it.
+internal/index/config.go · const ConfigName = "grepdry.json" · ConfigName is the config file looked for at the repo root.
+internal/index/config.go · type Area struct · Area is one index file: the entries of one language, optionally narrowed to a directory and to certain kinds.
+internal/index/config.go · type Config struct · Config says which parts of a repo are indexed, and where the index goes.
+internal/index/config.go · type Limits struct · Limits caps the length of index fields, in characters.
 internal/index/files.go · compileGlobs(globs []string) (*regexp.Regexp, error) · compileGlobs turns globs into one regexp matching any of them, or nil for none.
-internal/index/files.go · globPattern(glob string) string · globPattern translates a glob with *, **, ?
+internal/index/files.go · globPattern(glob string) string · globPattern translates a glob with *, **,?
 internal/index/files.go · hasExtension(file string, extensions []string) bool · hasExtension reports whether a path ends in one of the extensions.
 internal/index/files.go · listFiles(root string) ([]string, error) · listFiles returns every regular file under root as sorted, slash-separated relative paths.
 internal/index/files.go · under(file, dir string) bool · under reports whether file is inside dir, where "."
+internal/index/index.go · (*Result).Write() error · Write saves the index, touching only the files that changed.
+internal/index/index.go · (*Result).compare() error · compare records which files on disk differ from the built ones.
+internal/index/index.go · (*Result).paths() []string · paths returns the files the result writes or deletes, sorted.
 internal/index/index.go · Build(root string, c *Config) (*Result, error) · Build indexes the repo in memory and compares it with the files on disk.
 internal/index/index.go · collect(root string, c *Config) (map[string][]extract.Entry, []string, []string, error) · collect runs the extractor of each configured language, all at the same time.
 internal/index/index.go · header(c *Config, a *Area) string · header returns the comment that opens an index file.
+internal/index/index.go · isGenerated(file string) (bool, error) · isGenerated reports whether a file says in its first lines that a tool wrote it, as "@generated", "Code generated … DO NOT EDIT" or "GENERATED from x - do not edit" do.
 internal/index/index.go · readRatchet(file string) (map[string]int, error) · readRatchet reads the undocumented-entry ceilings, or nothing on the first run.
 internal/index/index.go · readText(file string) (string, error) · readText reads a file with \n line endings, giving "" when it does not exist.
 internal/index/index.go · render(c *Config, a *Area, entries []extract.Entry) []string · render returns an area's index lines, sorted and without duplicates.
 internal/index/index.go · subtract(a, b []string) []string · subtract returns the lines of a that are not in b, keeping their order.
+internal/index/index.go · topFolder(file string) string · topFolder returns the first two folders of a file's path, or "."
+internal/index/index.go · type Folder struct · Folder counts the index entries from one folder, two levels deep.
+internal/index/index.go · type Growth struct · Growth is an area with more undocumented entries than its ceiling allows.
+internal/index/index.go · type Result struct · Result is a freshly built index, compared with the one on disk.
+internal/index/index.go · type Stale struct · Stale is an index file that does not match the source code.
+internal/index/sig.go · collapseLongestObject(sig string) string · collapseLongestObject replaces the longest {…} group, such as an inline object type, with {…}.
+internal/index/sig.go · defaultEnd(s string, i, hi int) int · defaultEnd returns the offset where a default value starting at i ends: the next comma or closing bracket at its own depth, or hi.
+internal/index/sig.go · dropDefaults(sig string) string · dropDefaults removes default values from a parameter list: "= 100" in TypeScript and Python, including inside a destructured parameter, and "DEFAULT NULL" in SQL.
+internal/index/sig.go · fitSignature(sig string, limit int) string · fitSignature shortens a signature to at most limit characters.
+internal/index/sig.go · isDefault(s string, i int) bool · isDefault reports whether a default value starts at offset i: an "=" that is not part of =>, ==,!=, <= or >=, or the word DEFAULT.
+internal/index/sig.go · isWordByte(c byte) bool · isWordByte reports whether c can be part of an identifier.
+internal/index/sig.go · matchClose(s string, open int) int · matchClose returns the offset of the bracket that closes the one at open, skipping quoted text, or -1.
+internal/index/sig.go · paramsSpan(sig string) (int, int, bool) · paramsSpan returns the offsets just inside the parentheses of a signature's parameter list, skipping a Go receiver such as (*Store).
+internal/index/sig.go · shortenSQLTypes(sig string) string · shortenSQLTypes writes SQL's long type names the short way Postgres also accepts.
+internal/index/text.go · codeSpans(text string) func(int) bool · codeSpans returns a test for whether an offset falls inside a `code span`, where punctuation does not end a sentence, unless it closes a span of words.
 internal/index/text.go · collapse(s string) string · collapse joins text onto one line with single spaces.
+internal/index/text.go · field(text string) string · field makes text safe to place between separators, so a line always has three.
 internal/index/text.go · firstParagraph(doc string) string · firstParagraph returns the first run of lines that contain words.
-internal/index/text.go · firstSentence(doc string, ticket *regexp.Regexp) string · firstSentence returns the first sentence of a doc comment on one line, without a leading ticket reference.
+internal/index/text.go · firstSentence(doc string, ticket *regexp.Regexp) string · firstSentence returns the first sentence of a doc comment on one line, without ticket references.
 internal/index/text.go · isAbbreviation(before, after string) bool · isAbbreviation reports whether the full stop between before and after belongs to an abbreviation and does not end a sentence.
 internal/index/text.go · isWordRune(r rune) bool · isWordRune reports whether a character can be part of a word.
+internal/index/text.go · stripTickets(text string, ticket *regexp.Regexp) string · stripTickets removes ticket references, which tell a reader nothing about what the code does.
 internal/index/text.go · tidySignature(sig string) string · tidySignature puts a signature on one line, as if it had been written that way.
 internal/index/text.go · truncate(s string, limit int) string · truncate shortens s to at most limit characters, ending it with "…" when cut.
-internal/templates/templates.go · Render(name, outDir, regenerate string) (string, bool) · Render returns a template filled in for a repo, and false for an unknown name.
+internal/templates/templates.go · Render(name, outDir, regenerate string, index []IndexFile) (string, bool) · Render returns a template filled in for a repo, and false for an unknown name.
+internal/templates/templates.go · type IndexFile struct · IndexFile is one index file of a repo and what it lists.
 main.go · check(r *index.Result, w io.Writer) int · check reports every problem with the committed index and returns the exit code.
 main.go · currentVersion() string · currentVersion returns the release version, or the module version of a go install.
 main.go · findRoot(dir string) (string, error) · findRoot returns the nearest directory with a grepdry.json, else the top of the git repo, else the directory itself.

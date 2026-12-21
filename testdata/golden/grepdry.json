@@ -20,11 +20,13 @@
       "lang": "ts",
       "kinds": [
         "function",
+        "method",
         "hook",
-        "class"
+        "class",
+        "constant"
       ],
       "framework": "nextjs",
-      "description": "exported TypeScript and JavaScript functions, hooks and classes"
+      "description": "exported TypeScript and JavaScript functions, classes, methods, hooks and constants"
     },
     {
       "name": "ts-components",

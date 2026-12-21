@@ -25,6 +25,7 @@ var (
 	dollarQuote    = regexp.MustCompile(`^\$\w*\$`)
 )
 
+// sqlFunction is one CREATE FUNCTION or CREATE PROCEDURE statement.
 type sqlFunction struct {
 	path, name, args, returns, doc string
 }
@@ -171,6 +172,9 @@ func sqlEvents(f sqlFile) []sqlEvent {
 	for _, m := range createFunction.FindAllStringSubmatchIndex(src, -1) {
 		args, end := balanced(src, m[1])
 		fn := sqlFunction{path: f.path, name: qualified(src, m), args: args, doc: dashesAbove(src, m[0])}
+		if strings.HasPrefix(strings.ToLower(fn.name), "pg_temp.") {
+			continue // lives only for one session, as in a one-off script
+		}
 		rest := src[end:]
 		if t := returnsTable.FindStringIndex(rest); t != nil {
 			cols, _ := balanced(rest, t[1])

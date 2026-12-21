@@ -18,16 +18,13 @@ import (
 // ConfigName is the config file looked for at the repo root.
 const ConfigName = "grepdry.json"
 
-// Matches "ABC-123:", "ABC-123 - " and "(ABC-123)", but not names such as "UTF-8 text".
-const defaultTicketPrefix = `^(?:\([A-Z][A-Z0-9]+-\d+\):?|[A-Z][A-Z0-9]+-\d+(?::|\s+[-—]\s|$))\s*(?:[-—]\s*)?`
-
 // Config says which parts of a repo are indexed, and where the index goes.
 type Config struct {
-	OutDir            string  `json:"outDir,omitempty"`
-	RegenerateCommand string  `json:"regenerateCommand,omitempty"`
-	TicketPrefix      *string `json:"ticketPrefix,omitempty"`
-	Limits            Limits  `json:"limits,omitzero"`
-	Areas             []Area  `json:"areas"`
+	OutDir            string `json:"outDir,omitempty"`
+	RegenerateCommand string `json:"regenerateCommand,omitempty"`
+	TicketPattern     string `json:"ticketPattern,omitempty"`
+	Limits            Limits `json:"limits,omitzero"`
+	Areas             []Area `json:"areas"`
 
 	ticket *regexp.Regexp
 }
@@ -62,7 +59,9 @@ var frameworkEntryFiles = map[string][]string{
 }
 
 var areaName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
-var kinds = map[string]bool{"function": true, "hook": true, "component": true, "class": true}
+var kinds = map[string]bool{
+	"function": true, "method": true, "hook": true, "component": true, "class": true, "type": true, "constant": true,
+}
 
 // LoadConfig reads grepdry.json, or detects a config when there is none.
 func LoadConfig(root string) (*Config, error) {
@@ -105,13 +104,11 @@ func (c *Config) prepare() error {
 	if c.Limits.Signature < 20 || c.Limits.Doc < 20 {
 		return errors.New("limits must be at least 20")
 	}
-	ticket := defaultTicketPrefix
-	if c.TicketPrefix != nil {
-		ticket = *c.TicketPrefix
-	}
-	var err error
-	if c.ticket, err = regexp.Compile(ticket); err != nil {
-		return fmt.Errorf("ticketPrefix: %w", err)
+	if c.TicketPattern != "" {
+		var err error
+		if c.ticket, err = regexp.Compile(c.TicketPattern); err != nil {
+			return fmt.Errorf("ticketPattern: %w", err)
+		}
 	}
 	if len(c.Areas) == 0 {
 		return errors.New("no areas to index")
@@ -147,6 +144,7 @@ func (c *Config) prepare() error {
 			}
 			globs = append(globs, entry...)
 		}
+		var err error
 		if a.exclude, err = compileGlobs(globs); err != nil {
 			return fmt.Errorf("area %q: exclude: %w", a.Name, err)
 		}
@@ -154,6 +152,7 @@ func (c *Config) prepare() error {
 	return nil
 }
 
+// ratcheted reports whether the area keeps a ceiling on undocumented entries.
 func (a *Area) ratcheted() bool { return a.Ratchet == nil || *a.Ratchet }
 
 // covers reports whether a file belongs to the area.
@@ -190,8 +189,8 @@ func Detect(root string) (*Config, error) {
 		{Name: "go", Lang: "go", Description: "Go functions"},
 		{Name: "python", Lang: "python", Description: "Python functions and classes"},
 		{Name: "sql", Lang: "sql", Description: "SQL functions and procedures"},
-		{Name: "ts-functions", Lang: "ts", Kinds: []string{"function", "hook", "class"}, Framework: framework,
-			Description: "exported TypeScript and JavaScript functions, hooks and classes"},
+		{Name: "ts-functions", Lang: "ts", Kinds: []string{"function", "method", "hook", "class", "constant"}, Framework: framework,
+			Description: "exported TypeScript and JavaScript functions, classes, methods, hooks and constants"},
 	}
 	var c Config
 	for _, a := range candidates {

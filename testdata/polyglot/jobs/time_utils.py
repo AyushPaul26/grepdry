@@ -1,6 +1,6 @@
 """Module docstring."""
 import functools
-from typing import overload
+from typing import TypeVar, overload
 
 
 def to_iso_ms(ts: "datetime", *, sep: str = ":") -> str:
@@ -34,7 +34,19 @@ class Retry(Exception, metaclass=type):
     """Raised when a job should run again."""
 
     def method(self):
-        """Skipped."""
+        """Says how long to wait before the next run."""
+
+    def _private(self):
+        """Private methods stay out."""
 
 
 def undocumented(a, b=lambda x: x): return a
+
+
+#: Jobs that run every night.
+NIGHTLY_JOBS = ("backup", "report")
+T = TypeVar("T")
+
+
+def main():
+    """Entry points stay out."""

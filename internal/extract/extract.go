@@ -52,7 +52,7 @@ var Languages = map[string]Language{
 		Exclude: []string{
 			"test_*.py", "*_test.py", "conftest.py", "**/tests/**",
 			"**/migrations/**", "**/alembic/versions/**", "*_pb2.py", "*_pb2_grpc.py",
-			"**/fixtures/**", "**/testdata/**",
+			"**/test/**", "**/fixtures/**", "**/testdata/**",
 		},
 		Extract: Python,
 	},
@@ -65,7 +65,9 @@ var Languages = map[string]Language{
 		Extensions: []string{".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"},
 		Exclude: []string{
 			"*.d.ts", "*.d.mts", "*.d.cts", "*.min.js", "*.test.*", "*.spec.*", "*.stories.*",
-			"**/__tests__/**", "**/__mocks__/**", "**/fixtures/**", "**/__fixtures__/**", "**/testdata/**",
+			"**/__tests__/**", "**/__mocks__/**", "**/test/**", "**/tests/**", "**/e2e/**", "**/.storybook/**",
+			"*.mock.*", "*-mock.*", "*.stub.*", "*-stub.*",
+			"**/fixtures/**", "**/__fixtures__/**", "**/testdata/**",
 		},
 		Extract: TypeScript,
 	},

@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -31,6 +33,12 @@ type Growth struct {
 	New            []string // undocumented lines missing from the index on disk
 }
 
+// Folder counts the index entries from one folder, two levels deep.
+type Folder struct {
+	Path    string
+	Entries int
+}
+
 // Stale is an index file that does not match the source code.
 type Stale struct {
 	File string
@@ -44,6 +52,7 @@ type Result struct {
 	Growth  []Growth
 	Stale   []Stale
 
+	Folders  []Folder // the folders with the most entries, most first
 	Runtimes []string // the interpreters used, and why each was picked
 	Warnings []string // fallbacks from the runtime version a project asks for
 
@@ -65,12 +74,16 @@ func Build(root string, c *Config) (*Result, error) {
 	}
 	ratchet := map[string]int{}
 	expected := map[string]bool{}
+	folders := map[string]int{}
 	for i := range c.Areas {
 		a := &c.Areas[i]
 		file := path.Join(c.OutDir, a.Name+".txt")
 		expected[a.Name+".txt"] = true
 		lines := render(c, a, entries[a.Lang])
 		r.Entries += len(lines)
+		for _, l := range lines {
+			folders[topFolder(l[:strings.Index(l, separator)])]++
+		}
 		r.files[file] = []byte(header(c, a) + strings.Join(append(lines, ""), "\n"))
 
 		old, err := readText(filepath.Join(root, file))
@@ -96,6 +109,15 @@ func Build(root string, c *Config) (*Result, error) {
 				New: subtract(missing, strings.Split(old, "\n"))})
 		}
 	}
+	for p, n := range folders {
+		r.Folders = append(r.Folders, Folder{p, n})
+	}
+	sort.Slice(r.Folders, func(i, j int) bool {
+		if r.Folders[i].Entries != r.Folders[j].Entries {
+			return r.Folders[i].Entries > r.Folders[j].Entries
+		}
+		return r.Folders[i].Path < r.Folders[j].Path
+	})
 	raw, err := json.MarshalIndent(ratchet, "", "  ")
 	if err != nil {
 		return nil, err
@@ -122,6 +144,41 @@ func Build(root string, c *Config) (*Result, error) {
 	return r, r.compare()
 }
 
+// topFolder returns the first two folders of a file's path, or "." for a file at the
+// root.
+func topFolder(file string) string {
+	parts := strings.Split(file, "/")
+	if len(parts) == 1 {
+		return "."
+	}
+	return strings.Join(parts[:min(2, len(parts)-1)], "/")
+}
+
+var (
+	generatedMark = regexp.MustCompile(`(?i)@generated\b|\bauto-?generated\b|\bcode generated\b`)
+	generatedWord = regexp.MustCompile(`(?i)\bgenerated\b`)
+	doNotEdit     = regexp.MustCompile(`(?i)\bdo not (?:edit|modify)\b`)
+)
+
+// isGenerated reports whether a file says in its first lines that a tool wrote it, as
+// "@generated", "Code generated … DO NOT EDIT" or "GENERATED from x - do not edit" do.
+// Nobody reuses such code by hand, and its source is indexed instead.
+func isGenerated(file string) (bool, error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	buf := make([]byte, 1024)
+	n, err := io.ReadFull(f, buf)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return false, err
+	}
+	lines := strings.SplitN(string(buf[:n]), "\n", 6)
+	head := strings.Join(lines[:min(5, len(lines))], "\n")
+	return generatedMark.MatchString(head) || (generatedWord.MatchString(head) && doNotEdit.MatchString(head)), nil
+}
+
 // collect runs the extractor of each configured language, all at the same time.
 func collect(root string, c *Config) (map[string][]extract.Entry, []string, []string, error) {
 	files, err := listFiles(root)
@@ -132,7 +189,11 @@ func collect(root string, c *Config) (map[string][]extract.Entry, []string, []st
 	for _, f := range files {
 		for i := range c.Areas {
 			if a := &c.Areas[i]; a.covers(f) {
-				byLang[a.Lang] = append(byLang[a.Lang], f)
+				if generated, err := isGenerated(filepath.Join(root, filepath.FromSlash(f))); err != nil {
+					return nil, nil, nil, err
+				} else if !generated {
+					byLang[a.Lang] = append(byLang[a.Lang], f)
+				}
 				break
 			}
 		}
@@ -175,11 +236,11 @@ func render(c *Config, a *Area, entries []extract.Entry) []string {
 		if !a.covers(e.Path) || !a.wants(e.Kind) {
 			continue
 		}
-		doc := truncate(firstSentence(e.Doc, c.ticket), c.Limits.Doc)
+		doc := truncate(field(firstSentence(e.Doc, c.ticket)), c.Limits.Doc)
 		if doc == "" {
 			doc = undocumented
 		}
-		line := e.Path + " · " + truncate(tidySignature(e.Sig), c.Limits.Signature) + " · " + doc
+		line := e.Path + separator + fitSignature(field(tidySignature(e.Sig)), c.Limits.Signature) + separator + doc
 		if !seen[line] {
 			seen[line] = true
 			lines = append(lines, line)
@@ -247,6 +308,7 @@ func (r *Result) Write() error {
 	return nil
 }
 
+// paths returns the files the result writes or deletes, sorted.
 func (r *Result) paths() []string {
 	names := make([]string, 0, len(r.files))
 	for name := range r.files {

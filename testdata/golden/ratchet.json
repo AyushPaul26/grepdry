@@ -1,7 +1,7 @@
 {
-  "go": 1,
+  "go": 2,
   "python": 1,
   "sql": 2,
   "ts-components": 1,
-  "ts-functions": 3
+  "ts-functions": 5
 }

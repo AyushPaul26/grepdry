@@ -35,6 +35,7 @@ func parseVersion(s string) (version, bool) {
 	return v, len(v) > 0
 }
 
+// String writes the version with dots, such as 3.12.
 func (v version) String() string {
 	parts := make([]string, len(v))
 	for i, n := range v {
@@ -84,6 +85,7 @@ type clause struct {
 	v  version
 }
 
+// allows reports whether v satisfies the comparison.
 func (c clause) allows(v version) bool {
 	n := v.cmp(c.v)
 	switch c.op {
@@ -185,6 +187,7 @@ func parseClause(tok string) ([]clause, bool) {
 	return nil, false
 }
 
+// allows reports whether v satisfies any alternative of the range.
 func (c constraint) allows(v version) bool {
 	for _, alt := range c {
 		ok := true
