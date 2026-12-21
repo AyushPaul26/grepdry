@@ -14,6 +14,9 @@ var (
 	beforeClose   = regexp.MustCompile(`\s*\n\s*([)\]>])`)
 	sentenceEnd   = regexp.MustCompile("[.!?][)\\]\"'`*]*(?:\\s|$)")
 	initials      = regexp.MustCompile(`^(?:\pL\.)+\pL$`) // e.g, i.e, U.S
+	listItem      = regexp.MustCompile(`^\s*(?:[-*•+]|\d+[.)])\s`)
+	plainCapital  = regexp.MustCompile(`^\p{Lu}\p{Ll}*(?:[\s,:]|$)`)
+	bareURL       = regexp.MustCompile(`^https?://\S+$`)
 )
 
 var abbreviations = map[string]bool{"vs": true, "cf": true, "approx": true, "incl": true, "resp": true}
@@ -33,13 +36,20 @@ func tidySignature(sig string) string {
 // ticket references. It returns "" when the comment says nothing. ticket is the
 // repo's own ticket pattern, or nil for the built-in one.
 func firstSentence(doc string, ticket *regexp.Regexp) string {
-	text := stripTickets(firstParagraph(doc), ticket)
+	lines := firstParagraph(doc, ticket)
+	text := stripTickets(strings.Join(lines, " "), ticket)
 	code := codeSpans(text)
 	for _, m := range sentenceEnd.FindAllStringIndex(text, -1) {
-		if code(m[0]) || (text[m[0]] == '.' && isAbbreviation(text[:m[0]], text[m[1]:])) {
+		if code(m[0]) || (text[m[0]] == '.' && (isAbbreviation(text[:m[0]], text[m[1]:]) || isInnerEllipsis(text[:m[0]], text[m[1]:]))) {
 			continue
 		}
 		return strings.TrimSpace(text[:m[1]])
+	}
+	// With no full stop, a line that starts a new phrase ends the first one.
+	for i := 1; i < len(lines); i++ {
+		if startsPhrase(lines[i-1], lines[i]) {
+			return stripTickets(strings.Join(lines[:i], " "), ticket)
+		}
 	}
 	return text
 }
@@ -97,7 +107,8 @@ var (
 	// "(PROJ-123)" or "(PROJ-1, PROJ-2)" anywhere.
 	inlineTickets = regexp.MustCompile(`\(\s*([A-Z][A-Z0-9]+)-\d+(?:\s*,\s*[A-Z][A-Z0-9]+-\d+)*\s*\):?`)
 	spaceBefore   = regexp.MustCompile(`\s+([.,;:!?)])`)
-	emptyParens   = regexp.MustCompile(`\(\s*\)`)
+	// "( )" left where a ticket was; "toast()" is a call and stays.
+	emptyParens = regexp.MustCompile(`(^|\s)\(\s*\)`)
 )
 
 // Prefixes of standards and algorithms, so that "UTF-8" and "(SHA-256)" are kept.
@@ -124,22 +135,62 @@ func stripTickets(text string, ticket *regexp.Regexp) string {
 		drop(leadingTicket)
 		drop(inlineTickets)
 	}
-	text = emptyParens.ReplaceAllString(text, "")
+	text = emptyParens.ReplaceAllString(text, "$1")
 	return strings.TrimSpace(spaceBefore.ReplaceAllString(collapse(text), "$1"))
 }
 
-// firstParagraph returns the first run of lines that contain words. Blank lines and
-// dividers such as "-----" separate paragraphs.
-func firstParagraph(doc string) string {
+// firstParagraph returns the first run of lines that contain words, each on one line.
+// Blank lines, dividers such as "-----" and list items separate paragraphs. A leading
+// line that holds only a ticket reference is skipped, and so is one that holds only a
+// URL when text follows it.
+func firstParagraph(doc string, ticket *regexp.Regexp) []string {
 	var lines []string
+	url := ""
 	for _, line := range strings.Split(doc, "\n") {
-		if strings.IndexFunc(line, isWordRune) >= 0 {
+		line = collapse(line)
+		words := strings.IndexFunc(line, isWordRune) >= 0
+		switch {
+		case len(lines) == 0 && words && stripTickets(line, ticket) == "":
+		case len(lines) == 0 && url == "" && bareURL.MatchString(line):
+			url = line
+		case !words || (len(lines) > 0 && listItem.MatchString(line)):
+			if len(lines) > 0 {
+				return lines
+			}
+		default:
 			lines = append(lines, line)
-		} else if len(lines) > 0 {
-			break
 		}
 	}
-	return collapse(strings.Join(lines, " "))
+	if len(lines) == 0 && url != "" {
+		return []string{url}
+	}
+	return lines
+}
+
+// startsPhrase reports whether next starts a phrase of its own rather than carrying on
+// prev, as in "Safe editor extensions" followed by "Exported under both names".
+func startsPhrase(prev, next string) bool {
+	// A plain capitalised word, not a name such as AnimationController or Legendre-Gauss.
+	if !plainCapital.MatchString(next) || strings.IndexAny(prev[len(prev)-1:], ".!?,;:([{-—&/") >= 0 {
+		return false
+	}
+	words := strings.Fields(strings.ToLower(prev))
+	return !runsOn[words[len(words)-1]]
+}
+
+// Words that leave a phrase unfinished, so a capital on the next line is a name.
+var runsOn = map[string]bool{
+	"a": true, "an": true, "the": true, "to": true, "of": true, "in": true, "on": true, "at": true,
+	"for": true, "from": true, "with": true, "by": true, "as": true, "and": true, "or": true,
+	"nor": true, "but": true, "that": true, "which": true, "is": true, "are": true, "be": true,
+	"into": true, "via": true, "using": true, "than": true, "its": true, "their": true, "your": true,
+	"our": true, "this": true, "these": true, "if": true, "when": true, "e.g": true, "i.e": true,
+}
+
+// isInnerEllipsis reports whether the dots between before and after are an ellipsis
+// inside a sentence, as in `"Loading..." over the page`.
+func isInnerEllipsis(before, after string) bool {
+	return strings.HasSuffix(before, "..") && after != "" && unicode.IsLower([]rune(after)[0])
 }
 
 // isWordRune reports whether a character can be part of a word.

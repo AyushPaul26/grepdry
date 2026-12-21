@@ -14,6 +14,9 @@ and most pull requests would conflict. Without them, a line changes only when it
 
 **First sentence only.** One useful sentence per line keeps search results short. A leading
 ticket reference is removed, because it says when code was written and not what it does.
+The sentence ends at a full stop, a list or a blank line. A comment with no full stop ends
+where a line starts with a plain capitalised word, as in a note on its own line. Text such as
+`toast()` is kept as written.
 
 **Ordinary comments count as docs.** Many helpers are documented with `//`, `#` or `--` lines
 directly above them, so these are used when there is no formal doc comment.

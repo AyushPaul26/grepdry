@@ -75,8 +75,16 @@ func TestFirstSentence(t *testing.T) {
 		"The ``??`` operator: ``default`` when ``None``. More.": "The ``??`` operator: ``default`` when ``None``.",
 		"Requires an `@` and a `.` in it. More.":                "Requires an `@` and a `.` in it.",
 		"Unclosed ` tick. More.":                                "Unclosed ` tick.",
-		"-----":                                                 "",
-		"":                                                      "",
+		"Safe editor extensions\nExported under both names":     "Safe editor extensions",
+		"Checks for a new session\nA session is:\n- a new day":  "Checks for a new session",
+		"Lists rules:\n- one. Two.":                             "Lists rules:",
+		"PROJ-12\nLoads the page":                               "Loads the page",
+		"A spinner and \"Loading...\" over the page. More.":     "A spinner and \"Loading...\" over the page.",
+		"Waits... Then retries.":                                "Waits...",
+		"Calls toast() and useToast(). More.":                   "Calls toast() and useToast().",
+		"Keeps a copy in sessionStorage.\nShows a spinner.":     "Keeps a copy in sessionStorage.",
+		"-----": "",
+		"":      "",
 	} {
 		if got := firstSentence(doc, nil); got != want {
 			t.Errorf("firstSentence(%q) = %q, want %q", doc, got, want)
