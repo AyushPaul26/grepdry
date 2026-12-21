@@ -23,7 +23,7 @@ Never read a whole index file; they are large.
 
 When you find a near match, read it, then use or extend it. If it does not fit, say why in
 the pull request. `(undocumented)` entries can match too, so open them before you rule them
-out.
+out. Entries marked `DEPRECATED` say what to use instead; don't build on them.
 
 Give each new function, method, hook, component, class or constant a doc comment. Its first sentence should
 say what the code does in words someone would search for: "Formats a number as US

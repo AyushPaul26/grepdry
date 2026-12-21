@@ -7,6 +7,8 @@ jobs/time_utils.py · Retry.method() · Says how long to wait before the next ru
 jobs/time_utils.py · _chunk(items: list[int], size: int = 10) -> "list[list[int]]" · Splits a list into chunks of a fixed size.
 jobs/time_utils.py · async fetch_page(url: str, opts: dict = {"a": 1}) · Caches the fetched page.
 jobs/time_utils.py · class Retry(Exception, metaclass=type) · Raised when a job should run again.
+jobs/time_utils.py · parse_date(text) · Parses a date in the old day-first format. DEPRECATED: Use parse_iso instead.
 jobs/time_utils.py · pick(x) · Picks a value
+jobs/time_utils.py · to_epoch(value) · Converts a datetime to seconds since 1970. DEPRECATED: Use value.timestamp() directly.
 jobs/time_utils.py · to_iso_ms(ts: "datetime", *, sep: str = ":") -> str · Formats a datetime as ISO 8601 UTC with milliseconds.
 jobs/time_utils.py · undocumented(a, b=lambda x: x) · (undocumented)

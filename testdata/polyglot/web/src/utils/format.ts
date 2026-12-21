@@ -45,3 +45,16 @@ export class RetryClient<T> extends Map<string, T> {}
 export const LIMIT = 10;
 export * from "./legacy";
 export type { Foo } from "./types";
+
+/**
+ * Formats a number as currency with a fixed locale.
+ * @deprecated Use formatCurrency, which takes a locale.
+ */
+export function formatMoney(value: number): string {
+  return value.toFixed(2);
+}
+
+// @deprecated Use truncate.
+export function clip(text: string): string {
+  return text;
+}

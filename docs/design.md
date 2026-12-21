@@ -18,6 +18,12 @@ The sentence ends at a full stop, a list or a blank line. A comment with no full
 where a line starts with a plain capitalised word, as in a note on its own line. Text such as
 `toast()` is kept as written.
 
+**Deprecations are shown.** When old and new versions of something both exist, the most
+useful fact is which one to use. A JSDoc `@deprecated` tag, Go's `Deprecated:` paragraph, a
+Python `@deprecated` decorator or Sphinx's `.. deprecated::` adds `DEPRECATED: <note>` to the
+end of the description. A deprecated entry counts as documented, so it never raises the
+ratchet: nobody should write docs for code on its way out.
+
 **Ordinary comments count as docs.** Many helpers are documented with `//`, `#` or `--` lines
 directly above them, so these are used when there is no formal doc comment.
 

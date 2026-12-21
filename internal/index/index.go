@@ -243,10 +243,7 @@ func render(c *Config, a *Area, entries []extract.Entry) []string {
 		if !a.covers(e.Path) || !a.wants(e.Kind) {
 			continue
 		}
-		doc := truncate(field(firstSentence(e.Doc, c.ticket)), c.Limits.Doc)
-		if doc == "" {
-			doc = undocumented
-		}
+		doc := describe(e.Doc, c.ticket, c.Limits.Doc)
 		line := e.Path + separator + fitSignature(field(tidySignature(e.Sig)), c.Limits.Signature) + separator + doc
 		if !seen[line] {
 			seen[line] = true

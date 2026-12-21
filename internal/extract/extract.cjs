@@ -28,9 +28,12 @@ function typeParams(node, sf) {
 function docOf(stmt, sf) {
   for (const block of [...(stmt.jsDoc ?? [])].reverse()) {
     if (block.tags?.some((t) => FILE_TAGS.has(t.tagName.text))) continue;
-    const text = ts.getTextOfJSDocComment(block.comment)?.trim();
+    let text = ts.getTextOfJSDocComment(block.comment)?.trim() ?? "";
+    // The index shows @deprecated, so agents know which of two copies to use.
+    const deprecated = block.tags?.find((t) => t.tagName.text === "deprecated");
+    if (deprecated) text += `\n\n@deprecated ${ts.getTextOfJSDocComment(deprecated.comment)?.trim() ?? ""}`;
     // {@link target} reads as its target, and {@link target|label} as its label.
-    if (text) return text.replace(/\{@link(?:code|plain)?\s+([^\s|}]+)(?:[\s|]+([^}]*))?\}/g, (_, target, label) => label?.trim() || target);
+    if (text) return text.trim().replace(/\{@link(?:code|plain)?\s+([^\s|}]+)(?:[\s|]+([^}]*))?\}/g, (_, target, label) => label?.trim() || target);
   }
   const src = sf.text;
   const lines = [];

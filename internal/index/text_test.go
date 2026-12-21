@@ -140,3 +140,24 @@ func TestGlobs(t *testing.T) {
 		}
 	}
 }
+
+func TestDescribe(t *testing.T) {
+	long := "Loads every saved goal for the signed-in user, newest first, from local state."
+	for _, c := range []struct {
+		doc   string
+		limit int
+		want  string
+	}{
+		{"Adds numbers.", 220, "Adds numbers."},
+		{"", 220, undocumented},
+		{"Deprecated: Use Add.", 220, "DEPRECATED: Use Add."},
+		{"Adds numbers.\n\n@deprecated", 220, "Adds numbers. DEPRECATED"},
+		{"Adds numbers.\n\n@deprecated Use Sum\nfrom math.", 220, "Adds numbers. DEPRECATED: Use Sum from math."},
+		{"Converts it.\n\n.. deprecated:: 2.1\n   Use other().", 220, "Converts it. DEPRECATED: Use other()."},
+		{long + "\n@deprecated Use useGoals.", 60, "Loads every saved goal for the si… DEPRECATED: Use useGoals."},
+	} {
+		if got := describe(c.doc, nil, c.limit); got != c.want {
+			t.Errorf("describe(%q, %d) = %q, want %q", c.doc, c.limit, got, c.want)
+		}
+	}
+}

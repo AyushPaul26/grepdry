@@ -126,6 +126,8 @@ internal/index/sig.go · paramsSpan(sig string) (int, int, bool) · paramsSpan r
 internal/index/sig.go · shortenSQLTypes(sig string) string · shortenSQLTypes writes SQL's long type names the short way Postgres also accepts.
 internal/index/text.go · codeSpans(text string) func(int) bool · codeSpans returns a test for whether an offset falls inside a `code span`, where punctuation does not end a sentence, unless it closes a span of words.
 internal/index/text.go · collapse(s string) string · collapse joins text onto one line with single spaces.
+internal/index/text.go · deprecation(doc string) (rest, note string, found bool) · deprecation splits a deprecation paragraph from a doc, in any of the usual forms: JSDoc's "@deprecated", Go's "Deprecated:" and Sphinx's "..
+internal/index/text.go · describe(doc string, ticket *regexp.Regexp, limit int) string · describe returns the description field of an index line: the doc's first sentence, then a deprecation note if the doc has one, within limit characters.
 internal/index/text.go · field(text string) string · field makes text safe to place between separators, so a line always has three.
 internal/index/text.go · firstParagraph(doc string, ticket *regexp.Regexp) []string · firstParagraph returns the first run of lines that contain words, each on one line.
 internal/index/text.go · firstSentence(doc string, ticket *regexp.Regexp) string · firstSentence returns the first sentence of a doc comment on one line, without ticket references.

@@ -50,3 +50,18 @@ T = TypeVar("T")
 
 def main():
     """Entry points stay out."""
+
+
+@deprecated("Use parse_iso instead.")
+def parse_date(text):
+    """Parses a date in the old day-first format."""
+    return text
+
+
+def to_epoch(value):
+    """Converts a datetime to seconds since 1970.
+
+    .. deprecated:: 2.1
+       Use value.timestamp() directly.
+    """
+    return value

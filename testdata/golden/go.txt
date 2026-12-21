@@ -5,6 +5,7 @@
 backend/ttl.go · (*Cache[K, V]).Get(key K) (V, bool) · Get returns the value for key, if present.
 backend/ttl.go · (*Client).undocumented() · (undocumented)
 backend/ttl.go · (Client).Do() · Do sends one request, retrying transient failures.
+backend/ttl.go · Expired(deadline int64, now int64) bool · Expired reports whether a deadline has passed. DEPRECATED: Use Cache.Get, which drops expired values itself.
 backend/ttl.go · Map[T, U any](items []T, fn func(T) U) []U · Map applies fn to every item.
 backend/ttl.go · clampTTL(requested int, def, min, max time.Duration) time.Duration · clampTTL converts a requested lifetime into a bounded duration.
 backend/ttl.go · const StateDraft State = iota · not sent yet

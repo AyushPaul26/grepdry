@@ -57,3 +57,8 @@ type Pair[A any, B comparable] = struct {
 	First  A
 	Second B
 }
+
+// Expired reports whether a deadline has passed.
+//
+// Deprecated: Use Cache.Get, which drops expired values itself.
+func Expired(deadline int64, now int64) bool { return now > deadline }

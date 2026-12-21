@@ -57,6 +57,18 @@ def is_overload(node):
     )
 
 
+def with_deprecation(node, doc):
+    """Adds a note for a @deprecated decorator (PEP 702, or the deprecated package) to a doc."""
+    for d in getattr(node, "decorator_list", []):
+        func = d.func if isinstance(d, ast.Call) else d
+        if (getattr(func, "id", None) or getattr(func, "attr", None)) != "deprecated":
+            continue
+        args = list(d.args) + [k.value for k in d.keywords if k.arg in ("reason", "message")] if isinstance(d, ast.Call) else []
+        msg = next((a.value for a in args if isinstance(a, ast.Constant) and isinstance(a.value, str)), "")
+        return f"{doc}\n\n@deprecated {msg}".strip()
+    return doc
+
+
 CONSTANT = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$|^[A-Z][A-Z0-9]{1,}$")
 TYPE_FACTORIES = {"TypeVar", "ParamSpec", "TypeVarTuple", "NewType"}
 
@@ -111,7 +123,7 @@ def entries(path, tree, lines):
             "kind": "class" if is_class else "function",
             "path": path,
             "sig": signature(lines, node),
-            "doc": ast.get_docstring(node) or comment_above(lines, node),
+            "doc": with_deprecation(node, ast.get_docstring(node) or comment_above(lines, node)),
         }
         if not is_class:
             continue
@@ -126,7 +138,7 @@ def entries(path, tree, lines):
                 "kind": "method",
                 "path": path,
                 "sig": ("async " if is_async else "") + node.name + "." + sig[len("async ") if is_async else 0 :],
-                "doc": ast.get_docstring(member) or comment_above(lines, member),
+                "doc": with_deprecation(member, ast.get_docstring(member) or comment_above(lines, member)),
             }
 
 

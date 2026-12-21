@@ -17,6 +17,8 @@ var (
 	listItem      = regexp.MustCompile(`^\s*(?:[-*•+]|\d+[.)])\s`)
 	plainCapital  = regexp.MustCompile(`^\p{Lu}\p{Ll}*(?:[\s,:]|$)`)
 	bareURL       = regexp.MustCompile(`^https?://\S+$`)
+	// "@deprecated Use X", "Deprecated: Use X" or ".. deprecated:: 2.1 Use X".
+	deprecatedLine = regexp.MustCompile(`^\s*(?:@deprecated\b|Deprecated:|\.\. deprecated::(?:\s+v?\d[\w.]*)?)\s*(.*)$`)
 )
 
 var abbreviations = map[string]bool{"vs": true, "cf": true, "approx": true, "incl": true, "resp": true}
@@ -30,6 +32,49 @@ func tidySignature(sig string) string {
 	sig = afterOpen.ReplaceAllString(sig, "$1")
 	sig = beforeClose.ReplaceAllString(sig, "$1")
 	return collapse(sig)
+}
+
+// describe returns the description field of an index line: the doc's first sentence,
+// then a deprecation note if the doc has one, within limit characters.
+func describe(doc string, ticket *regexp.Regexp, limit int) string {
+	rest, note, deprecated := deprecation(doc)
+	text := field(firstSentence(rest, ticket))
+	if !deprecated {
+		if text == "" {
+			return undocumented
+		}
+		return truncate(text, limit)
+	}
+	// The note is what an agent needs most, so the sentence gives way to it.
+	tag := "DEPRECATED"
+	if note = field(firstSentence(note, ticket)); note != "" {
+		tag += ": " + truncate(note, limit/2)
+	}
+	if text == "" {
+		return tag
+	}
+	return truncate(text, max(limit-len([]rune(tag))-1, 10)) + " " + tag
+}
+
+// deprecation splits a deprecation paragraph from a doc, in any of the usual forms:
+// JSDoc's "@deprecated", Go's "Deprecated:" and Sphinx's ".. deprecated:: 2.1".
+func deprecation(doc string) (rest, note string, found bool) {
+	var keep, notes []string
+	in := false
+	for _, line := range strings.Split(doc, "\n") {
+		if m := deprecatedLine.FindStringSubmatch(line); m != nil && !found {
+			found, in = true, true
+			notes = append(notes, m[1])
+			continue
+		}
+		if in && strings.TrimSpace(line) != "" {
+			notes = append(notes, line)
+			continue
+		}
+		in = false
+		keep = append(keep, line)
+	}
+	return strings.Join(keep, "\n"), strings.Join(notes, "\n"), found
 }
 
 // firstSentence returns the first sentence of a doc comment on one line, without
