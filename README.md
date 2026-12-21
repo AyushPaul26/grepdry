@@ -169,10 +169,13 @@ times and judge the results, while the other methods only ranked one query. It i
 sample from one repo that we can't publish. And every agent was told to search, so it doesn't
 show how often agents search on their own.
 
+To run a similar test on your own code, see [Testing whether the index helps](docs/evaluating.md).
+
 ## More
 
 - [Design decisions](docs/design.md)
 - [Finding duplicates you already have](docs/finding-duplicates.md)
+- [Testing whether the index helps](docs/evaluating.md)
 
 ## Author
 
