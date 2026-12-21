@@ -15,6 +15,7 @@ internal/extract/golang.go · Go(root string, files []string) (Output, error) ·
 internal/extract/golang.go · goDecl(d *ast.GenDecl, show func(any) string, add func(kind, sig, doc string)) · goDecl adds the types, and the exported constants and variables, of one type, const or var declaration.
 internal/extract/golang.go · goVersionHint(root string, files []string) string · goVersionHint explains a parse error when a module asks for a newer Go than grepdry was built with, whose parser may not know the newer syntax.
 internal/extract/golang.go · parseGo(root string, files []string) ([]Entry, error) · parseGo reads each file with go/parser and collects its top-level declarations.
+internal/extract/golang.go · typeParams(list *ast.FieldList, show func(any) string) string · typeParams prints a type parameter list, as in [K comparable, V any]; go/printer cannot print a bare *ast.FieldList.
 internal/extract/python.go · Python(root string, files []string) (Output, error) · Python extracts top-level functions and classes using the interpreter's own ast module.
 internal/extract/python.go · pythonSpec(root, dir string) *requirement · pythonSpec reads the Python version a folder declares.
 internal/extract/runtime.go · (*interp).String() string · String describes the interpreter and why it was picked, for messages.

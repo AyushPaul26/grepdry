@@ -40,3 +40,20 @@ var ErrClosed = errors.New("closed")
 func init() {}
 
 func noDoc() {}
+
+// Cache holds values by key until they expire.
+type Cache[K comparable, V any] struct {
+	items map[K]V
+}
+
+// Get returns the value for key, if present.
+func (c *Cache[K, V]) Get(key K) (V, bool) {
+	v, ok := c.items[key]
+	return v, ok
+}
+
+// Pair is a generic alias of two values.
+type Pair[A any, B comparable] = struct {
+	First  A
+	Second B
+}

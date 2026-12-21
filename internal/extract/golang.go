@@ -77,6 +77,20 @@ func parseGo(root string, files []string) ([]Entry, error) {
 	return entries, errors.Join(errs...)
 }
 
+// typeParams prints a type parameter list, as in [K comparable, V any]; go/printer
+// cannot print a bare *ast.FieldList.
+func typeParams(list *ast.FieldList, show func(any) string) string {
+	parts := make([]string, 0, len(list.List))
+	for _, f := range list.List {
+		names := make([]string, len(f.Names))
+		for i, n := range f.Names {
+			names[i] = n.Name
+		}
+		parts = append(parts, strings.Join(names, ", ")+" "+show(f.Type))
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}
+
 // goDecl adds the types, and the exported constants and variables, of one type,
 // const or var declaration. A spec without its own doc takes the group's.
 func goDecl(d *ast.GenDecl, show func(any) string, add func(kind, sig, doc string)) {
@@ -97,7 +111,7 @@ func goDecl(d *ast.GenDecl, show func(any) string, add func(kind, sig, doc strin
 			}
 			sig := "type " + sp.Name.Name
 			if sp.TypeParams != nil {
-				sig += show(sp.TypeParams)
+				sig += typeParams(sp.TypeParams, show)
 			}
 			if sp.Assign.IsValid() {
 				sig += " ="
